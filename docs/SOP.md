@@ -41,6 +41,8 @@ docs/
 
 ## M1. Interactive chat with live model switching
 
+**Status:** implemented on `feat/m1-chat-and-memory`. Also pulled forward: `/context` and `/compact` (M5), session save and resume (M6). Per-project persistent input history is still open.
+
 **Goal:** a usable terminal chat that can change model at any moment.
 
 Deliverables

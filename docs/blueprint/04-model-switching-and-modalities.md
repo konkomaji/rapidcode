@@ -34,11 +34,22 @@ Unknown ids that look like `vendor/model` are accepted with a warning and treate
 | From | To | History | Notes |
 | --- | --- | --- | --- |
 | chat | chat | kept | tool calls from the old model stay valid; thought signatures preserved |
-| chat | media | kept, not sent | media modes do not consume chat history |
-| media | chat | resumes where chat left off | `/chat` returns to the last chat model |
-| any | any | cost ledger continues | totals are per session, per kind |
+| chat | media | kept, not sent | media requests never receive chat history |
+| media | chat | resumes where chat left off | `/chat` returns to the last chat model; each media result was noted in history |
+| any | any | cost ledger continues | totals are per session, per model and kind |
 
-Context-window check on a chat switch: if the history exceeds 80 percent of the new model's window, offer to compact first or enable `middle-out`.
+Context-window check on a chat switch: if the history exceeds 80 percent of the new model's window, the switch says so and older turns are summarised before the next reply (or at once with `/compact`). `middle-out` stays on every request as the safety net.
+
+## Conversation memory
+
+The conversation belongs to the session, not to a model. Implemented in `src/session/` and `src/context/`.
+
+- **One history.** `Session.history` holds every user, assistant and tool message. A chat request sends the fixed system prompt, then the whole history, to whichever chat model is current. The system prompt tells the model that earlier assistant turns may come from other models and are its own context.
+- **Media results are remembered.** A prompt typed while a media model is current adds a short pair to history: `[image request to <model>] <prompt>` and a note with the saved file paths or the returned text (transcripts and translations are kept up to 4,000 characters). A later chat model can then refer to what was made.
+- **Compaction instead of loss.** Before each chat turn the history is estimated at chars / 3.6. Past 80 percent of the current model's `context_length`, the oldest turns are summarised by a chat model (`compactModel` in config, else the current one) into a `[Summary of earlier conversation]` user message plus a short assistant acknowledgement, and the last two user turns stay verbatim. Cuts happen only at user messages, so a tool call and its results are never split. The summary request is billed as its own `/cost` line.
+- **Abort keeps history valid.** Ctrl+C during a reply keeps the partial text, marked as interrupted; with no text the turn is dropped. A failed request adds nothing.
+- **Persistence.** Every message, model switch, usage record and compaction is appended to `~/.rapidcode/sessions/<yyyymmdd-hhmmss>-<id>.jsonl` with secrets redacted. Nothing is written until the first message. `rapidcode --continue` and `/resume` replay the file, which restores history, current model, last chat model, compaction count and spend. `/clear` starts a new file (the old one stays resumable); `/clear --purge` deletes it. `sessionLogs: false` in the user config turns logging off.
+- **Inspect it.** `/context` shows message and turn counts, a token meter against the current window, and how often the history was compacted.
 
 Defaults per kind are remembered in config, so `/image a hornbill` after earlier choosing an image model reuses it.
 

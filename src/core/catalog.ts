@@ -1,4 +1,6 @@
-import { BASE } from "./config.js"
+import fs from "node:fs"
+import path from "node:path"
+import { BASE, home } from "./config.js"
 
 export type Kind = "chat" | "image" | "tts" | "stt" | "translate" | "video"
 export const KINDS: Kind[] = ["chat", "image", "tts", "stt", "translate", "video"]
@@ -16,14 +18,14 @@ export interface Entry {
   free?: boolean
 }
 
-async function get(path: string): Promise<any> {
-  const res = await fetch(BASE + path)
-  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`)
+async function get(base: string, p: string, signal?: AbortSignal): Promise<any> {
+  const res = await fetch(base + p, { signal })
+  if (!res.ok) throw new Error(`${p}: HTTP ${res.status}`)
   return res.json()
 }
 
-export async function loadCatalog(): Promise<Entry[]> {
-  const [chat, media] = await Promise.all([get("/models"), get("/media/models")])
+export async function loadCatalog(base = BASE, signal?: AbortSignal): Promise<Entry[]> {
+  const [chat, media] = await Promise.all([get(base, "/models", signal), get(base, "/media/models", signal)])
   const out: Entry[] = [{ id: "rapidrouter/auto", kind: "chat", provider: "rapidrouter", tools: true }]
   for (const m of chat.data ?? []) {
     if (m.available === false) continue
@@ -45,6 +47,85 @@ export async function loadCatalog(): Promise<Entry[]> {
     if (KINDS.includes(m.kind)) out.push({ id: m.id, kind: m.kind, provider: m.provider })
   }
   return out
+}
+
+// ---- disk cache (docs/blueprint/06-config-and-state.md, catalog cache) ----
+
+export const CATALOG_MAX_AGE_MS = 6 * 60 * 60 * 1000
+
+export interface CatalogCache {
+  fetchedAt: number
+  chat: Entry[]
+  media: Entry[]
+}
+
+export function catalogPath(): string {
+  return path.join(home(), "catalog.json")
+}
+
+export function readCatalogCache(file = catalogPath()): CatalogCache | undefined {
+  try {
+    const j = JSON.parse(fs.readFileSync(file, "utf8"))
+    if (typeof j?.fetchedAt === "number" && Array.isArray(j.chat) && Array.isArray(j.media)) return j as CatalogCache
+  } catch {
+    /* missing or corrupt cache: refetch */
+  }
+  return undefined
+}
+
+export function writeCatalogCache(entries: Entry[], file = catalogPath(), now = Date.now()): void {
+  const c: CatalogCache = {
+    fetchedAt: now,
+    chat: entries.filter((e) => e.kind === "chat"),
+    media: entries.filter((e) => e.kind !== "chat"),
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, JSON.stringify(c))
+}
+
+export interface CatalogState {
+  entries: Entry[]
+  fetchedAt?: number
+  fromCache: boolean
+  /** Set when a stale cache was returned and a refresh runs in the background. */
+  refreshing?: Promise<Entry[]>
+  error?: string
+}
+
+/**
+ * Cache first, network second. A fresh cache returns at once; a stale one returns at once and
+ * refreshes in the background; no cache (or refresh=true) waits for the network.
+ */
+export async function getCatalog(
+  opts: { base?: string; file?: string; refresh?: boolean; maxAgeMs?: number; now?: number; timeoutMs?: number } = {},
+): Promise<CatalogState> {
+  const base = opts.base ?? BASE
+  const file = opts.file ?? catalogPath()
+  const now = opts.now ?? Date.now()
+  const fetchFresh = async () => {
+    const entries = await loadCatalog(base, AbortSignal.timeout(opts.timeoutMs ?? 15000))
+    try {
+      writeCatalogCache(entries, file)
+    } catch {
+      /* cache is an optimisation only */
+    }
+    return entries
+  }
+  const cached = opts.refresh ? undefined : readCatalogCache(file)
+  if (cached) {
+    const entries = [...cached.chat, ...cached.media]
+    if (now - cached.fetchedAt <= (opts.maxAgeMs ?? CATALOG_MAX_AGE_MS)) return { entries, fetchedAt: cached.fetchedAt, fromCache: true }
+    const refreshing = fetchFresh()
+    refreshing.catch(() => {})
+    return { entries, fetchedAt: cached.fetchedAt, fromCache: true, refreshing }
+  }
+  try {
+    return { entries: await fetchFresh(), fetchedAt: now, fromCache: false }
+  } catch (e) {
+    const stale = readCatalogCache(file)
+    if (stale) return { entries: [...stale.chat, ...stale.media], fetchedAt: stale.fetchedAt, fromCache: true, error: (e as Error).message }
+    return { entries: [], fromCache: false, error: (e as Error).message }
+  }
 }
 
 export function findExact(cat: Entry[], q: string): Entry | undefined {

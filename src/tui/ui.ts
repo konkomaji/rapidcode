@@ -1,3 +1,5 @@
+import os from "node:os"
+
 const on = process.stdout.isTTY && !process.env.NO_COLOR
 const w = (a: number, b: number) => (s: string) => (on ? `\x1b[${a}m${s}\x1b[${b}m` : s)
 export const c = {
@@ -27,3 +29,19 @@ export function trunc(s: string, n: number): string {
 }
 
 export const usd = (n: number) => "$" + (n < 0.01 ? n.toFixed(5) : n.toFixed(4))
+
+export const num = (n: number) => Math.round(n).toLocaleString("en-US")
+
+/**
+ * Strip terminal control characters from model output so a reply cannot move the cursor, change the title
+ * or hide text. Newline, carriage return and tab survive. Safe on split chunks: removing ESC alone
+ * neutralises any sequence.
+ */
+export function sanitize(s: string): string {
+  return s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "")
+}
+
+export function shortCwd(cwd: string, homeDir = os.homedir()): string {
+  if (homeDir && cwd.toLowerCase().startsWith(homeDir.toLowerCase())) return "~" + cwd.slice(homeDir.length).replace(/\\/g, "/")
+  return cwd
+}

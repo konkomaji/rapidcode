@@ -25,7 +25,7 @@ RapidCode is a coding agent and control plane that lives in your terminal and sp
 
 > **Unofficial.** RapidCode is an independent community project. It is not made, endorsed or supported by Rapid Router. See the [disclaimer](#disclaimer).
 
-> **Status: early.** The design, build order and engineering rules are in place and the first modules exist. The interactive session is milestone M1 in [docs/SOP.md](docs/SOP.md). Contributions are welcome.
+> **Status: early.** The interactive chat session (milestone M1) works: streaming chat, live model switching with the conversation kept, compaction, and saved sessions you can resume. Agent tools (M2) come next; see [docs/SOP.md](docs/SOP.md). Contributions are welcome.
 
 ## Why RapidCode
 
@@ -61,7 +61,29 @@ npm run check          # typecheck and tests
 npm run dev -- --help
 ```
 
-Requires Node 22 or newer. Put your Rapid Router key in `RAPIDROUTER_API_KEY`.
+Requires Node 22 or newer. Put your Rapid Router key in `RAPIDROUTER_API_KEY` (or paste it at the first-run prompt).
+
+```bash
+npm run dev                      # interactive session
+npm run dev -- -m anthropic/claude-sonnet-5
+npm run dev -- --continue        # resume the last session in this folder
+```
+
+In the session:
+
+| Command | Does |
+| --- | --- |
+| `/model [query]` | search and switch model, chat or media; the conversation is kept |
+| `/models [kind\|query] [--refresh]` | list the catalog |
+| `/chat` | back to the last chat model |
+| `/context` | token meter for the conversation |
+| `/compact [focus]` | summarise older turns now (also automatic at 80% of the model window) |
+| `/cost` | spend by model |
+| `/resume`, `/clear [--purge]` | earlier sessions; start fresh |
+| `/balance`, `/usage`, `/logs`, `/key`, `/topup` | account |
+| `/help`, `/exit` | |
+
+End a line with `\` to continue it. Ctrl+C aborts a reply; Ctrl+C twice or Ctrl+D exits. How memory works across model switches: [docs/blueprint/04](docs/blueprint/04-model-switching-and-modalities.md#conversation-memory).
 
 ## Documentation
 
