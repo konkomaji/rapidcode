@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+rapidcode-output/
+.rapidcode/sessions/
+.rapidcode/local.json
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,166 @@
+# Build SOP: what to build, in what order
+
+This is the master work plan. Each milestone has a goal, deliverables, acceptance criteria and a test gate. Do not start a milestone until the previous gate is green. Design detail lives in [blueprint/](blueprint/).
+
+**Legend:** `[seed]` = a starting module already exists in `src/`. `[new]` = nothing written yet.
+
+## Repository layout (target)
+
+```
+src/
+  index.ts               CLI entry, arg parsing, mode selection           [seed: stub]
+  version.ts
+  core/                  Rapid Router client, config, catalog
+    api.ts               HTTP, SSE streaming, retry, error mapping        [seed]
+    catalog.ts           chat + media model catalog, search               [seed]
+    config.ts            paths, env, config file                          [seed]
+  agent/                 turn engine: request build, stream, tool loop    [new]
+  tools/                 tool registry and built-in tools
+    builtin.ts           read, write, edit, list, grep, bash              [seed]
+  permissions/           permission modes, rules, approval prompts        [new]
+  context/               token estimate, compaction, project memory       [new]
+  session/               message history, cost ledger, save/resume        [new]
+  modalities/            image, tts, stt, translate, video, voice         [seed: media.ts]
+  commands/              slash commands and subcommands
+    account.ts           balance, usage, logs, key info, topup            [seed]
+  tui/                   rendering, prompt, spinner, colours              [seed: ui.ts]
+  mcp/                   MCP client (stdio) for external tools            [new]
+test/
+  unit/  integration/  fixtures/
+docs/
+  blueprint/  sop/  adr/
+```
+
+## M0. Foundation (complete)
+
+- Repo, licence, contribution and security policy, CI matrix, issue and PR templates
+- TypeScript strict, Node built-in test runner, zero runtime dependencies
+- Docs: blueprint, SOP, ADRs
+
+**Gate:** `npm run check` passes on Linux, macOS and Windows.
+
+## M1. Interactive chat with live model switching
+
+**Goal:** a usable terminal chat that can change model at any moment.
+
+Deliverables
+- REPL loop with history, multi-line (`\` continuation), Ctrl+C abort, double Ctrl+C exit `[new]`
+- First-run key onboarding: read `RAPIDROUTER_API_KEY`, else prompt and optionally save to `~/.rapidcode/config.json` (mode 0600) `[new]`
+- Streaming chat via `Client.chatStream` `[seed]`
+- `/model [query]` fuzzy picker over chat and media models, `/models [kind]`, `/chat` to return to the last chat model `[new]` on top of `catalog.ts` `[seed]`
+- Per-turn token and cost line, `/cost` session total, `/clear`, `/help`, `/exit`
+- Banner shows current model, kind and working directory
+
+Acceptance
+- Switching chat models mid-conversation keeps history and the next reply comes from the new model
+- A 401, 402, 403, 404, 429 and 5xx each print a clear one-line explanation plus the `x-request-id`
+- Startup to first prompt under 300 ms with a warm catalog cache (see [09](blueprint/09-performance-and-efficiency.md))
+
+Tests: SSE parser unit tests (split chunks, usage-only final chunk, `[DONE]`, mid-stream error), mock-server integration test for a full streamed turn, picker unit tests.
+
+## M2. Agent: tools, permissions, loop
+
+**Goal:** the model can read, edit and run things safely.
+
+Deliverables
+- Tool registry with JSON-schema argument validation `[new]` around `tools/builtin.ts` `[seed]`
+- Agent loop with step limit, abort, tool result truncation, parallel read-only tool calls `[new]`
+- Permission modes `default`, `acceptEdits`, `plan` (read-only), `yolo`; rules file `.rapidcode/permissions.json`; per-call approval prompt with diff preview `[new]`
+- Echo tool calls back unchanged, including `extra_content` (Gemini thought signatures) `[seed]`
+- Graceful handling of models without tool support (capability flag)
+
+Acceptance
+- A write or shell call never runs without approval in `default` mode
+- Ctrl+C during a tool run kills the child process and leaves history valid (every tool call has a result)
+- `plan` mode cannot change disk state through any tool
+
+Tests: tool unit tests on a temp directory, path-escape tests, permission-matcher table tests, mock-server test of a two-step tool loop.
+
+## M3. Account and money in the terminal
+
+**Goal:** no need to open the dashboard for day-to-day money questions.
+
+Deliverables (see [11](blueprint/11-terminal-parity.md) for what is API-key, management-key or session-only)
+- `/balance`, `/usage [7|30]`, `/logs [n]`, `/key` `[seed: commands/account.ts]`
+- `/topup` opens the dashboard; with `--wait` it polls `/credits` until the balance rises, then confirms in the terminal `[new]`
+- Budget guards: `--max-cost <usd>` session cap, per-turn token cap, warning at 80 percent, hard stop at 100 percent `[new]`
+- Low-balance warning before a turn when balance is under a threshold `[new]`
+- `rapidcode keys ...` subcommands using a management key: list, create with limit and allowed models, disable, delete, rotate (create then delete) `[new]`
+- `rapidcode analytics ...` using the management key's analytics endpoints `[new]`
+
+Acceptance
+- A runaway agent loop stops at the session cap and reports spend
+- `/topup --wait` detects a completed payment without the user typing anything
+
+Tests: account command rendering against recorded fixtures, budget-guard unit tests, management-key flow against a mock server.
+
+## M4. Modalities: image, audio, video
+
+**Goal:** every Rapid Router media model usable from the same session.
+
+Deliverables `[seed: modalities/media.ts]`
+- Mode follows the selected model's kind: typing a prompt while an image model is selected generates an image
+- One-shot commands that do not change mode: `/image`, `/say`, `/transcribe`, `/translate`, `/video`, `/voice`, each with `--model`
+- Outputs saved under `rapidcode-output/`, opened with the OS viewer, filenames sanitised
+- Video: async create then poll; cost shown at start; confirmation before render; resumable by id
+- Image edit (`/images/edits`) with a local file input
+- Size and content-type checks on downloaded media
+
+Acceptance
+- Each of the six kinds round-trips against the live API in the opt-in smoke suite
+- A failed generation prints the provider error and bills nothing
+
+Tests: mock-server tests for each endpoint, magic-byte sniffing tests, path-sanitisation tests.
+
+## M5. Efficiency: cost, speed, context
+
+**Goal:** match the best terminal agents on tokens per task.
+
+Deliverables (details in [09](blueprint/09-performance-and-efficiency.md))
+- Append-only history and stable prefix so prompt caching hits; report `cached_tokens` and `cost_without_cache`
+- Context meter and compaction at 80 percent of the model window; `transforms: ["middle-out"]` as the safety net
+- `/compact`, `/context`
+- `rapidrouter/auto` as a selectable model; `cost_tier` control
+- `/compare <prompt>` using `/chat/fanout` to run up to 4 models at once
+- `/batch` for bulk jobs via the Batch API
+- Response-cache opt-in header for repeat prompts
+
+Acceptance
+- On the benchmark script, a 30-turn task shows a cache hit ratio above 70 percent on Anthropic models
+- Compaction keeps a task completing on a model with a small window
+
+## M6. Project memory and customisation
+
+Deliverables
+- `RAPIDCODE.md` project instructions loaded into the system prompt; `/init` to create one
+- Custom slash commands from `.rapidcode/commands/*.md`
+- Session save and resume (`~/.rapidcode/sessions/*.jsonl`), `/resume`, `--continue`
+- Presets: `/preset <slug>` calls Rapid Router presets by name
+- Hooks: shell commands on events (pre-tool, post-tool, session-start), off unless configured
+
+## M7. Headless and extensibility
+
+Deliverables
+- `rapidcode -p "<prompt>"` non-interactive run; `--output-format text|json|stream-json`; documented exit codes
+- MCP client over stdio so any MCP server adds tools; the permission gate applies to them
+- Plugin surface kept small and documented
+
+## M8. Session-only control plane (depends on Rapid Router)
+
+Budgets, alerts, guardrails, teams, presets management, BYOK, audit and the key editor are session-authenticated today. Ship them behind the `AccountPort` interface as soon as Rapid Router offers a terminal-usable credential; until then the parity matrix defines the fallback (deep link to the dashboard section). See [11](blueprint/11-terminal-parity.md) and [upstream requests](blueprint/11-terminal-parity.md#upstream-requests).
+
+## M9. Hardening and 1.0
+
+Deliverables
+- Security review against [05](blueprint/05-security-and-threat-model.md); fuzzing of the SSE parser and tool-argument parser
+- Windows, macOS, Linux manual QA script; terminal compatibility matrix
+- Signed releases with npm provenance, SBOM, reproducible build notes
+- Man page and shell completions
+
+**Gate for 1.0:** all acceptance criteria above met, no open high-severity security issue, two release candidates with no regressions.
+
+## Working agreements
+
+- One milestone item per PR; each PR updates tests, docs and the changelog
+- Every item names its owner in the issue before work starts
+- Anything needing a Rapid Router API that does not exist is recorded in the parity matrix and raised upstream; the feature ships with the documented fallback

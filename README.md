@@ -1,0 +1,96 @@
+<p align="center">
+  <a href="https://rapidrouter.ai">
+    <img src="https://rapidrouter.ai/logo-512.png" alt="Rapid Router" width="96" height="96">
+  </a>
+</p>
+
+<h1 align="center">RapidCode</h1>
+
+<p align="center">
+  An open-source terminal companion for <a href="https://rapidrouter.ai"><b>Rapid Router</b></a>.<br>
+  <sub>Built on <a href="https://rapidrouter.ai/docs">Rapid Router's public API</a>. Not an official Rapid Router product.</sub>
+</p>
+
+<p align="center">
+  <a href="https://rapidrouter.ai">Website</a> ·
+  <a href="https://rapidrouter.ai/docs">Docs</a> ·
+  <a href="https://rapidrouter.ai/models">Model catalogue</a> ·
+  <a href="https://rapidrouter.ai/pricing">Pricing</a> ·
+  <a href="https://rapidrouter.ai/status">Status</a>
+</p>
+
+---
+
+RapidCode is a coding agent and control plane that lives in your terminal and speaks Rapid Router natively. Start a session in Claude, switch to Gemini for a long PDF, generate an image, speak the answer, render a video, check your rupee balance and top up, without leaving the shell.
+
+> **Unofficial.** RapidCode is an independent community project. It is not made, endorsed or supported by Rapid Router. See the [disclaimer](#disclaimer).
+
+> **Status: early.** The design, build order and engineering rules are in place and the first modules exist. The interactive session is milestone M1 in [docs/SOP.md](docs/SOP.md). Contributions are welcome.
+
+## Why RapidCode
+
+Rapid Router gives one key, one balance and 800+ models, billed in rupees with UPI and GST invoices. The terminal tools people already use were built around a fixed provider list, so using Rapid Router through them means workarounds. RapidCode is built the other way round: Rapid Router is the only backend, so everything it offers can be a first-class command.
+
+- **Any model, any time.** `/model` searches the live catalog, chat and media alike, and switches mid-session with history intact.
+- **Every modality.** Chat, image, text-to-speech, transcription, translation and video behind one prompt.
+- **Money in view.** Per-turn cost, session spend caps, balance, usage and logs, and a top-up flow, all in the terminal.
+- **Cheap by design.** Requests are shaped for prompt caching, long chats are compacted, and the auto router and free models are one command away.
+- **Open and small.** MIT licence, zero runtime dependencies, no telemetry.
+
+## Feature map
+
+| Area | What it does |
+| --- | --- |
+| Model switching | search 700+ chat models and 100+ media models, switch any time |
+| Agent tools | read, edit, write, list, grep and bash with a permission gate and abortable loop |
+| Modalities | image, speech, transcription, translation, video, voice chat |
+| Money | live balance, per-turn cost, session cap, usage, logs, top-up |
+| Control plane | keys, limits and rotation with a management key; more as Rapid Router exposes it |
+| Efficiency | cache-friendly requests, compaction, auto router, free-tier aware |
+| Extensibility | project memory file, custom slash commands, MCP servers, headless mode |
+
+What can be done from a terminal today, and what depends on Rapid Router, is tracked in [docs/blueprint/11-terminal-parity.md](docs/blueprint/11-terminal-parity.md).
+
+## Getting started
+
+```bash
+git clone https://github.com/konkomaji/rapidcode.git
+cd rapidcode
+npm install
+npm run check          # typecheck and tests
+npm run dev -- --help
+```
+
+Requires Node 22 or newer. Put your Rapid Router key in `RAPIDROUTER_API_KEY`.
+
+## Documentation
+
+- [docs/SOP.md](docs/SOP.md): the build plan, milestone by milestone, with acceptance criteria
+- [docs/blueprint/](docs/blueprint/): technical blueprint covering architecture, the Rapid Router contract, the agent loop, security, testing, performance and roadmap
+- [docs/sop/](docs/sop/): operating procedures for releases, adding tools and modalities, triage and dependencies
+- [docs/adr/](docs/adr/): architecture decision records
+- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
+## Credits and references
+
+RapidCode exists because of [Rapid Router](https://rapidrouter.ai), an AI model gateway built and run from Indore, India. Everything RapidCode does with models, billing and account data goes through their API, and the design follows their public documentation.
+
+- Rapid Router docs: <https://rapidrouter.ai/docs>
+- Machine-readable docs: [llms.txt](https://rapidrouter.ai/llms.txt), [llms-full.txt](https://rapidrouter.ai/llms-full.txt)
+- OpenAPI 3.1 spec: <https://rapidrouter.ai/api/openapi.json>
+- Rapid Router's own MCP server: <https://rapidrouter.ai/docs/mcp>
+- Support for Rapid Router itself: support@rapidrouter.ai (please do not send RapidCode bugs there)
+
+The Rapid Router name and logo belong to Rapid Router. The logo above is loaded from their site to identify the service this tool works with; it is not part of this repository and is not covered by the MIT licence. Full list of references and acknowledgements: [docs/REFERENCES.md](docs/REFERENCES.md).
+
+## Contributing
+
+Pick an item from the SOP, open an issue to claim it, and send a pull request. The rules are short: no runtime dependencies, no telemetry, never log secrets, tests with every change.
+
+## Disclaimer
+
+RapidCode is not affiliated with, endorsed by or sponsored by Rapid Router or any model provider. Product and company names belong to their owners and are used only to describe compatibility. RapidCode is built from scratch against Rapid Router's public documentation and OpenAPI specification and contains no code from any proprietary coding agent.
+
+## License
+
+[MIT](LICENSE)

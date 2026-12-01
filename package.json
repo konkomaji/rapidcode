@@ -1,0 +1,27 @@
+{
+  "name": "rapidcode",
+  "version": "0.0.0",
+  "description": "RapidCode: an unofficial, open-source terminal coding agent and control plane for Rapid Router. Switch between chat, image, audio and video models mid-session.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["rapid-router", "cli", "terminal", "coding-agent", "llm", "openai-compatible", "ai-gateway"],
+  "bin": {
+    "rapidcode": "dist/index.js",
+    "rcode": "dist/index.js"
+  },
+  "files": ["dist", "LICENSE", "README.md"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"test/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
