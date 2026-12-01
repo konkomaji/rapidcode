@@ -11,6 +11,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Approval prompt with a diff preview, `[a]lways` for a narrow rule, `/permissions [mode]`
 - `bash` runs with Rapid Router keys removed from its environment; Ctrl+C or the timeout kills the whole process tree
 - `--no-tools` for chat only
+- User guide in `docs/guide/`: installation, quick start, usage, models and memory, tools and permissions, configuration, troubleshooting
+- Install from GitHub with `npm install -g github:konkomaji/rapidcode` (a `prepare` script builds on install)
 
 ### Changed
 - TypeScript 7 (`compilerOptions.types` now lists `node`)

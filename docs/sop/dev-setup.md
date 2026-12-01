@@ -11,7 +11,7 @@
 ```bash
 git clone https://github.com/konkomaji/rapidcode.git
 cd rapidcode
-npm install
+npm ci                 # also builds dist/ through the prepare script
 npm run check          # typecheck + tests, must be green
 npm run dev -- --help  # run from source
 ```
@@ -31,7 +31,7 @@ Use a dedicated key with a small limit so mistakes cost nothing.
 
 1. Create a key in the Rapid Router dashboard with a limit of a few rupees
 2. `export RAPIDROUTER_API_KEY=sk-rr-v1-...`
-3. Run the smoke script (added in M1): it uses a free model first, then a cheap paid one
+3. Run `npm run dev` and try a free model first (`/model <model-id>:free` for a model that has a free variant), then a cheap paid one. A scripted live smoke suite is planned
 4. Never paste real keys into issues, logs, fixtures or screenshots
 
 ## Repository conventions
@@ -40,7 +40,8 @@ Use a dedicated key with a small limit so mistakes cost nothing.
 - ESM with explicit `.js` extensions in imports (NodeNext)
 - No runtime dependencies; dev dependencies only with justification
 - LF line endings (`.gitattributes`), two-space indent (`.editorconfig`)
-- Commits follow Conventional Commits: `feat(core): retry on 503`
+- Commits follow Conventional Commits: `feat(core): retry on 503`; work lands directly on `main`
+- A change that users can see also updates `docs/guide/` and `CHANGELOG.md` in the same commit
 
 ## Windows notes
 

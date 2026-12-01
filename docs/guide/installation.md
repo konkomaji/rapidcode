@@ -1,0 +1,83 @@
+# Installation
+
+RapidCode is not published to the npm registry yet. Install it from GitHub, or run it from a clone.
+
+## Requirements
+
+| Need | Version | Check |
+| --- | --- | --- |
+| Node.js | 22 or newer | `node -v` |
+| npm | 10 or newer (comes with Node) | `npm -v` |
+| Git | any recent | `git --version` |
+| Rapid Router runtime key | starts with `sk-rr-v1-` | create one in the [Rapid Router dashboard](https://rapidrouter.ai/dashboard) under Keys |
+
+RapidCode has no runtime dependencies. Windows (PowerShell, Windows Terminal), macOS and Linux are supported and tested in CI.
+
+> **Use a capped key.** Give the key a monthly limit in the dashboard. Session spend caps arrive in milestone M3; until then the key limit is your hard stop.
+
+## Option A: install the command from GitHub
+
+```bash
+npm install -g github:konkomaji/rapidcode
+rapidcode --version
+```
+
+npm clones the repository, compiles it (the `prepare` script runs `tsc`) and puts two commands on your `PATH`: `rapidcode` and the short alias `rcode`.
+
+Update later with the same command. Remove with `npm uninstall -g rapidcode`.
+
+## Option B: from a clone (for development, or to pin a commit)
+
+```bash
+git clone https://github.com/konkomaji/rapidcode.git
+cd rapidcode
+npm ci             # installs dev tools and builds dist/
+npm run check      # optional: typecheck and tests
+```
+
+Then choose how to run it:
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | run from the TypeScript source (no build step) |
+| `npm start` | run the built `dist/index.js` |
+| `npm link` | put `rapidcode` and `rcode` on your `PATH`, pointing at this clone; `npm unlink -g rapidcode` removes it |
+
+After `git pull`, run `npm ci` again so `dist/` is rebuilt.
+
+## Set your API key
+
+RapidCode reads the key from the `RAPIDROUTER_API_KEY` environment variable. This is the recommended way.
+
+PowerShell (current window):
+
+```powershell
+$env:RAPIDROUTER_API_KEY = "sk-rr-v1-..."
+```
+
+PowerShell (permanent, for your user):
+
+```powershell
+[Environment]::SetEnvironmentVariable("RAPIDROUTER_API_KEY", "sk-rr-v1-...", "User")
+```
+
+macOS or Linux (add to `~/.bashrc` or `~/.zshrc` to keep it):
+
+```bash
+export RAPIDROUTER_API_KEY="sk-rr-v1-..."
+```
+
+If the variable is not set and you start RapidCode in a terminal, it asks for the key with input hidden, and then asks whether to save it to `~/.rapidcode/config.json` (file mode 0600). The environment variable always wins over the saved key.
+
+Never use a management key (`sk-rr-mgmt-...`) here; RapidCode refuses it for chat.
+
+## Verify
+
+```bash
+rapidcode --version
+rapidcode            # opens a session; type /help, then /exit
+```
+
+The first start downloads the model catalog (one request) and caches it in `~/.rapidcode/catalog.json`; later starts read the cache and take well under a second.
+
+Next: [Quick start](quick-start.md).

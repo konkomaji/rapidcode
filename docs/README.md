@@ -1,6 +1,12 @@
 # RapidCode documentation
 
-Start with the [build SOP](SOP.md) for what gets built and in what order, then read the blueprint for how.
+**Using RapidCode?** Read the [user guide](guide/README.md): installation, usage, models and memory, tools and permissions, configuration, troubleshooting.
+
+**Building RapidCode?** Start with the [build SOP](SOP.md) for what gets built and in what order, then read the blueprint for how.
+
+## Documentation rule
+
+Every user-visible change updates the user guide, the CHANGELOG and, when design changes, the blueprint, in the same commit. Milestone status lives in [SOP.md](SOP.md) and the [guide index](guide/README.md).
 
 ## Blueprint
 

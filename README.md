@@ -51,45 +51,92 @@ Rapid Router gives one key, one balance and 800+ models, billed in rupees with U
 
 What can be done from a terminal today, and what depends on Rapid Router, is tracked in [docs/blueprint/11-terminal-parity.md](docs/blueprint/11-terminal-parity.md).
 
-## Getting started
+## Installation
+
+Requires Node.js 22 or newer and a Rapid Router runtime key (`sk-rr-v1-...`, from the [dashboard](https://rapidrouter.ai/dashboard)). RapidCode is not on the npm registry yet; install it from GitHub:
+
+```bash
+npm install -g github:konkomaji/rapidcode
+rapidcode --version
+```
+
+This builds the package and adds two commands, `rapidcode` and the short `rcode`. Update with the same command; remove with `npm uninstall -g rapidcode`.
+
+From a clone instead (for development or to pin a commit):
 
 ```bash
 git clone https://github.com/konkomaji/rapidcode.git
 cd rapidcode
-npm install
-npm run check          # typecheck and tests
-npm run dev -- --help
+npm ci            # installs dev tools and builds dist/
+npm link          # optional: puts rapidcode and rcode on your PATH
 ```
 
-Requires Node 22 or newer. Put your Rapid Router key in `RAPIDROUTER_API_KEY` (or paste it at the first-run prompt).
+Set your key (recommended over saving it in a file):
 
 ```bash
-npm run dev                      # interactive session
-npm run dev -- -m anthropic/claude-sonnet-5
-npm run dev -- --continue        # resume the last session in this folder
+export RAPIDROUTER_API_KEY="sk-rr-v1-..."              # macOS, Linux
 ```
 
-In the session:
+```powershell
+$env:RAPIDROUTER_API_KEY = "sk-rr-v1-..."              # Windows PowerShell, this window
+[Environment]::SetEnvironmentVariable("RAPIDROUTER_API_KEY", "sk-rr-v1-...", "User")   # permanent
+```
+
+Without the variable, RapidCode asks for the key on first start and offers to save it to `~/.rapidcode/config.json`. Give the key a monthly limit in the dashboard: session spend caps arrive in milestone M3. Full details: [docs/guide/installation.md](docs/guide/installation.md).
+
+## Quick start
+
+```bash
+cd your-project
+rapidcode                              # interactive session, default model rapidrouter/auto
+rapidcode -m anthropic/claude-sonnet-5 # start with a specific model
+rapidcode --continue                   # resume the last session in this folder
+rapidcode --permission-mode plan       # read-only while you explore
+```
+
+Type a request. The agent reads files on its own and asks before it edits a file (with a diff) or runs a command. Switch model at any time with `/model`; the conversation carries over. `/exit` saves the session.
 
 | Command | Does |
 | --- | --- |
 | `/model [query]` | search and switch model, chat or media; the conversation is kept |
 | `/models [kind\|query] [--refresh]` | list the catalog |
 | `/chat` | back to the last chat model |
-| `/context` | token meter for the conversation |
-| `/compact [focus]` | summarise older turns now (also automatic at 80% of the model window) |
+| `/context`, `/compact [focus]` | context meter; summarise older turns (also automatic at 80% of the model window) |
 | `/cost` | spend by model |
 | `/resume`, `/clear [--purge]` | earlier sessions; start fresh |
 | `/permissions [mode]` | show rules; switch `default`, `acceptEdits` or `plan` |
 | `/balance`, `/usage`, `/logs`, `/key`, `/topup` | account |
 | `/help`, `/exit` | |
 
-With a chat model selected, the agent can read, search, edit and run commands in the current folder. Reads inside the folder run freely; edits and commands ask first, with a diff for edits. `--permission-mode acceptEdits` lets edits through, `plan` makes the session read-only, and `--no-tools` turns tools off. Rules go in `.rapidcode/permissions.json`, for example `{ "allow": ["bash(npm test)"], "deny": ["bash(rm -rf *)"] }`; see [docs/blueprint/03](docs/blueprint/03-agent-loop-and-tools.md).
+Options: `-m/--model`, `-c/--continue`, `--permission-mode`, `--dangerously-skip-permissions`, `--max-steps`, `--no-tools`, `-v`, `-h`. End a line with `\` to continue it. Ctrl+C aborts a reply; Ctrl+C twice or Ctrl+D exits.
 
-End a line with `\` to continue it. Ctrl+C aborts a reply; Ctrl+C twice or Ctrl+D exits. How memory works across model switches: [docs/blueprint/04](docs/blueprint/04-model-switching-and-modalities.md#conversation-memory).
+Permission rules go in `.rapidcode/permissions.json`, for example `{ "allow": ["bash(npm test)"], "deny": ["bash(rm -rf *)"] }`.
 
+## User guide
+
+| Page | Covers |
+| --- | --- |
+| [Installation](docs/guide/installation.md) | requirements, install, update, remove, API key |
+| [Quick start](docs/guide/quick-start.md) | a first session step by step |
+| [Using the session](docs/guide/usage.md) | every command, flag, key and exit code |
+| [Models and memory](docs/guide/models-and-memory.md) | model switching, compaction, saved sessions |
+| [Tools and permissions](docs/guide/tools-and-permissions.md) | agent tools, modes, approvals, rule files, project trust |
+| [Configuration](docs/guide/configuration.md) | environment variables, config files, where state lives |
+| [Troubleshooting](docs/guide/troubleshooting.md) | errors and fixes |
+
+## Development
+
+```bash
+npm ci
+npm run dev        # run from source
+npm run check      # typecheck and tests (offline, against a mock Rapid Router)
+npm run build      # compile to dist/
+```
+
+See [docs/sop/dev-setup.md](docs/sop/dev-setup.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Documentation
 
+- [docs/guide/](docs/guide/): user guide (install, usage, configuration, troubleshooting), kept current with `main`
 - [docs/SOP.md](docs/SOP.md): the build plan, milestone by milestone, with acceptance criteria
 - [docs/blueprint/](docs/blueprint/): technical blueprint covering architecture, the Rapid Router contract, the agent loop, security, testing, performance and roadmap
 - [docs/sop/](docs/sop/): operating procedures for releases, adding tools and modalities, triage and dependencies

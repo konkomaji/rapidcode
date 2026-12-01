@@ -1,0 +1,65 @@
+# Configuration
+
+## Precedence
+
+Highest wins: command-line flags, environment variables, project settings (`.rapidcode/settings.json`), user config (`~/.rapidcode/config.json`), built-in defaults.
+
+Keys are read only from the environment or the user config, never from project files, so a cloned repository cannot supply or redirect a key.
+
+## Environment variables
+
+| Variable | Meaning |
+| --- | --- |
+| `RAPIDROUTER_API_KEY` | runtime key (`sk-rr-v1-...`) |
+| `RAPIDCODE_MODEL` | start-up model |
+| `RAPIDCODE_HOME` | state folder, default `~/.rapidcode` |
+| `RAPIDCODE_BASE_URL` | API base, default `https://rapidrouter.ai/api/v1`. Must be https; plain http only for `localhost` / `127.0.0.1` |
+| `RAPIDCODE_NO_OPEN` | any value: do not open generated media files |
+| `NO_COLOR` | any value: no colour |
+
+## User config: `~/.rapidcode/config.json`
+
+Written with mode 0600. All keys are optional; unknown keys are kept when RapidCode updates the file.
+
+```json
+{
+  "apiKey": "sk-rr-v1-...",
+  "model": "anthropic/claude-sonnet-5",
+  "defaults": { "image": "google/gemini-2.5-flash-image" },
+  "permissionMode": "default",
+  "sessionLogs": true,
+  "compactModel": "anthropic/claude-haiku-5-5"
+}
+```
+
+| Key | Meaning | Written by RapidCode |
+| --- | --- | --- |
+| `apiKey` | key used when `RAPIDROUTER_API_KEY` is not set | when you say yes at the first-run prompt |
+| `model` | last chat model | on every chat-model switch |
+| `defaults.<kind>` | last model per media kind | on every media-model switch |
+| `permissionMode` | `default`, `acceptEdits` or `plan` | no |
+| `sessionLogs` | `false` stops writing session files | no |
+| `compactModel` | model used for summaries | no |
+
+## Project settings: `<project>/.rapidcode/settings.json`
+
+```json
+{ "model": "anthropic/claude-haiku-5-5" }
+```
+
+Only `model` is read. Keys, base URLs and permissions in this file are ignored.
+
+## Files RapidCode keeps
+
+| Path | Purpose |
+| --- | --- |
+| `~/.rapidcode/config.json` | user config, optional key (0600) |
+| `~/.rapidcode/catalog.json` | model catalog cache, refreshed after 6 hours |
+| `~/.rapidcode/sessions/*.jsonl` | session logs, secrets redacted (folder 0700, files 0600) |
+| `~/.rapidcode/permissions.json` | your permission rules |
+| `~/.rapidcode/trust.json` | which project rule files you trusted |
+| `<project>/.rapidcode/permissions.json` | project permission rules |
+| `<project>/.rapidcode/settings.json` | project model choice |
+| `<project>/rapidcode-output/` | generated images, audio and video |
+
+Add `rapidcode-output/` to your project's `.gitignore`.

@@ -1,0 +1,85 @@
+# Tools and permissions
+
+With a chat model that supports tools, the agent works in the folder where you started RapidCode (the workspace).
+
+## Tools
+
+| Tool | Risk | What it does |
+| --- | --- | --- |
+| `read_file` | read | numbered lines, 2,000-line window, `offset` and `limit` for more |
+| `list_files` | read | recursive listing with optional glob (`src/**/*.ts`); skips `node_modules`, `.git`, `dist`; 500 files max |
+| `grep` | read | regex search; skips binary files and files over 1 MB; 200 matches max |
+| `write_file` | write | create or overwrite a file |
+| `edit_file` | write | replace exact text; must match once unless `replace_all`; works on CRLF files |
+| `bash` | exec | runs a command (PowerShell on Windows, `/bin/sh` elsewhere); 120 s timeout |
+| `todo` | read | the agent's visible task list |
+| `ask_user` | read | the agent asks you a question instead of guessing |
+
+Tool output sent to the model is capped at 30,000 characters. `bash` runs without `RAPIDROUTER_API_KEY`, `RAPIDROUTER_MANAGEMENT_KEY` or any variable holding an `sk-rr-` value, so a command cannot read your key. Ctrl+C or the timeout kills the command and everything it started.
+
+Models whose catalog entry says they have no tool support get no tools (the banner says "chat only"). `--no-tools` turns tools off for any model.
+
+## Permission modes
+
+| Mode | Reads in workspace | Edits in workspace | Shell commands | Outside the workspace |
+| --- | --- | --- | --- | --- |
+| `default` | run | ask | ask | ask |
+| `acceptEdits` | run | run | ask | ask |
+| `plan` | run | refused | refused | reads ask, rest refused |
+| `yolo` | run | run | run | run |
+
+Set the mode with `--permission-mode`, `/permissions <mode>`, or `"permissionMode"` in `~/.rapidcode/config.json`. `yolo` exists only with `--dangerously-skip-permissions`, prints a red banner, and is never saved.
+
+Files that often hold secrets (`.env`, `.env.*` except `.env.example`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `credentials`, `.npmrc`, `.netrc`) always ask, even for reads, unless a rule allows them.
+
+## Approvals
+
+```
+  ? run: npm test  (runs a command)
+  allow? [y]es / [N]o / [a]lways bash(npm test):
+```
+
+- Edits show a diff and default to yes; shell commands default to no.
+- `a` (always) allows the shown rule for this session, then asks whether to save it to `.rapidcode/permissions.json`.
+- No "always" is offered for compound commands (`a && b`) or command substitutions.
+- A denied call is reported to the model as denied, and it is told not to retry.
+
+## Rules
+
+Rules live in two files with the same format:
+
+- `~/.rapidcode/permissions.json`: yours, always trusted
+- `<project>/.rapidcode/permissions.json`: the project's, can be committed
+
+```json
+{
+  "allow": ["bash(npm test)", "bash(git status)", "edit(src/**)"],
+  "deny": ["bash(rm -rf *)", "read(.env*)", "write(.git/**)"],
+  "additionalDirectories": ["../shared"]
+}
+```
+
+| Rule | Matches |
+| --- | --- |
+| `bash(npm test)` | `npm test` and `npm test --watch`, not `npm testing` |
+| `bash(npm run *)` | any command starting with `npm run ` |
+| `read(src/**)` | `read_file`, `list_files`, `grep` under `src/` |
+| `write(docs/**)` | `write_file` and `edit_file` under `docs/` |
+| `edit(src/app.ts)` | `edit_file` on that file only |
+| `read(.env*)` | a pattern without `/` matches the file name at any depth |
+| `bash` / `read` / ... | the whole kind |
+
+How a call is decided, first match wins:
+
+1. Any deny rule matches: refused. Deny beats everything, including yolo.
+2. yolo: run.
+3. plan mode and the call is not a read: refused.
+4. Allow rules match: run. For a compound command (`&&`, `||`, `;`, `|`, newline) every part must be allowed.
+5. Sensitive file: ask.
+6. The mode's default from the table above.
+
+Paths are resolved through symlinks first, so a link that points outside the workspace counts as outside.
+
+### Trusting a project's rules
+
+A cloned repository could ship rules that pre-approve dangerous commands. So a project's `allow` rules and `additionalDirectories` are ignored until you trust them: at start-up RapidCode lists them and asks once. Trust is tied to the exact file contents; editing the file asks again. A project's `deny` rules always apply. `/permissions` shows which rules are active.
