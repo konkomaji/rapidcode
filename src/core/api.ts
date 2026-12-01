@@ -1,13 +1,12 @@
 import { BASE } from "./config.js"
+import { ApiError, isAbort } from "./errors.js"
+import { ChatAccumulator, SseDecoder, type ChatResult, type Msg } from "./sse.js"
 
-export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) {
-    super(message)
-  }
-}
+export { ApiError } from "./errors.js"
+export type { ChatResult, Msg, ToolCall, Usage } from "./sse.js"
 
 async function errorFrom(res: Response): Promise<ApiError> {
-  const text = await res.text()
+  const text = await res.text().catch(() => "")
   let code = "http_" + res.status
   let msg = text.slice(0, 300)
   try {
@@ -19,44 +18,75 @@ async function errorFrom(res: Response): Promise<ApiError> {
   } catch {
     /* keep raw text */
   }
-  return new ApiError(res.status, code, msg)
+  return new ApiError(res.status, String(code), String(msg || res.statusText), res.headers.get("x-request-id") ?? undefined)
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason)
+    const t = setTimeout(resolve, ms)
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t)
+        reject(signal.reason)
+      },
+      { once: true },
+    )
+  })
+}
 
-export interface ToolCall {
-  id: string
-  type: "function"
-  function: { name: string; arguments: string }
-  extra_content?: unknown
+/** Thrown when the caller aborts a stream. Carries whatever text arrived before the abort. */
+export class StreamAborted extends Error {
+  constructor(public partial: ChatResult) {
+    super("aborted")
+    this.name = "StreamAborted"
+  }
 }
-export interface Msg {
-  role: "system" | "user" | "assistant" | "tool"
-  content: string | null
-  tool_calls?: ToolCall[]
-  tool_call_id?: string
-}
-export interface Usage {
-  prompt_tokens?: number
-  completion_tokens?: number
-  cost?: number
-  prompt_tokens_details?: { cached_tokens?: number }
+
+export interface ClientOptions {
+  base?: string
+  /** Base delay for 429/502/503 retries when no Retry-After is sent. */
+  retryBaseMs?: number
+  maxRetries?: number
+  fetch?: typeof fetch
 }
 
 export class Client {
-  constructor(public key: string) {}
+  readonly base: string
+  private retryBaseMs: number
+  private maxRetries: number
+  private fetchImpl: typeof fetch
+
+  constructor(
+    public key: string,
+    opts: ClientOptions = {},
+  ) {
+    this.base = (opts.base ?? BASE).replace(/\/$/, "")
+    this.retryBaseMs = opts.retryBaseMs ?? 1500
+    this.maxRetries = opts.maxRetries ?? 2
+    this.fetchImpl = opts.fetch ?? fetch
+  }
 
   private headers() {
     return { Authorization: `Bearer ${this.key}`, "Content-Type": "application/json" }
   }
 
   private async fetchRetry(path: string, init: RequestInit): Promise<Response> {
+    const signal = init.signal ?? undefined
     for (let attempt = 0; ; attempt++) {
-      const res = await fetch(BASE + path, init)
+      let res: Response
+      try {
+        res = await this.fetchImpl(this.base + path, init)
+      } catch (e) {
+        if (isAbort(e) || signal?.aborted) throw e
+        throw new ApiError(0, "network", `could not reach ${this.base}: ${(e as Error).message}`)
+      }
       if (res.ok) return res
-      if ([429, 502, 503].includes(res.status) && attempt < 2) {
+      if ([429, 502, 503].includes(res.status) && attempt < this.maxRetries) {
         const ra = Number(res.headers.get("retry-after"))
-        await sleep(Math.min(ra > 0 ? ra * 1000 : 1500 * (attempt + 1), 8000))
+        await res.body?.cancel().catch(() => {})
+        await sleep(Math.min(ra > 0 ? ra * 1000 : this.retryBaseMs * (attempt + 1), 8000), signal)
         continue
       }
       throw await errorFrom(res)
@@ -84,11 +114,13 @@ export class Client {
     model: string
     messages: Msg[]
     tools?: unknown[]
+    extra?: Record<string, unknown>
     signal?: AbortSignal
-    onText: (s: string) => void
+    onText?: (s: string) => void
     onReasoning?: (s: string) => void
-  }): Promise<{ message: Msg; usage?: Usage; finish?: string; provider?: string }> {
+  }): Promise<ChatResult> {
     const body: Record<string, unknown> = {
+      ...opts.extra,
       model: opts.model,
       messages: opts.messages,
       stream: true,
@@ -102,66 +134,28 @@ export class Client {
       body: JSON.stringify(body),
       signal: opts.signal,
     })
-    if (!res.body) throw new ApiError(502, "no_body", "empty response body")
+    const requestId = res.headers.get("x-request-id") ?? undefined
+    if (!res.body) throw new ApiError(502, "no_body", "empty response body", requestId)
 
-    let text = ""
-    let usage: Usage | undefined
-    let finish: string | undefined
-    let provider: string | undefined
-    const calls: ToolCall[] = []
-
+    const acc = new ChatAccumulator({ onText: opts.onText, onReasoning: opts.onReasoning })
+    const sse = new SseDecoder()
     const reader = res.body.getReader()
-    const dec = new TextDecoder()
-    let buf = ""
-    const handle = (line: string) => {
-      if (!line.startsWith("data:")) return
-      const payload = line.slice(5).trim()
-      if (!payload || payload === "[DONE]") return
-      let j: any
-      try {
-        j = JSON.parse(payload)
-      } catch {
-        return
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        for (const p of sse.push(value)) acc.apply(p)
+        if (acc.done) break
       }
-      if (j.error) throw new ApiError(j.error.status ?? 502, j.error.code ?? "stream_error", j.error.message ?? "stream error")
-      if (j.provider) provider = j.provider
-      if (j.usage) usage = j.usage
-      const ch = j.choices?.[0]
-      if (!ch) return
-      if (ch.finish_reason) finish = ch.finish_reason
-      const d = ch.delta ?? {}
-      const r = d.reasoning_content ?? d.reasoning
-      if (typeof r === "string" && r) opts.onReasoning?.(r)
-      if (typeof d.content === "string" && d.content) {
-        text += d.content
-        opts.onText(d.content)
-      }
-      for (const tc of d.tool_calls ?? []) {
-        const i = tc.index ?? 0
-        const cur = (calls[i] ??= { id: "", type: "function", function: { name: "", arguments: "" } })
-        if (tc.id) cur.id = tc.id
-        if (tc.function?.name) cur.function.name += tc.function.name
-        if (tc.function?.arguments) cur.function.arguments += tc.function.arguments
-        // Gemini 3 thought signatures must be echoed back unchanged
-        if (tc.extra_content) cur.extra_content = tc.extra_content
-      }
+      for (const p of sse.end()) acc.apply(p)
+    } catch (e) {
+      if (isAbort(e) || opts.signal?.aborted) throw new StreamAborted(acc.result(requestId))
+      if (e instanceof ApiError && !e.requestId) e.requestId = requestId
+      if (e instanceof ApiError) throw e
+      throw new ApiError(0, "network", `stream interrupted: ${(e as Error).message}`, requestId)
+    } finally {
+      reader.cancel().catch(() => {})
     }
-
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buf += dec.decode(value, { stream: true })
-      let nl: number
-      while ((nl = buf.indexOf("\n")) >= 0) {
-        handle(buf.slice(0, nl).trim())
-        buf = buf.slice(nl + 1)
-      }
-    }
-    if (buf.trim()) handle(buf.trim())
-
-    const tool_calls = calls.filter(Boolean).map((t, i) => ({ ...t, id: t.id || `call_${Date.now()}_${i}` }))
-    const message: Msg = { role: "assistant", content: text || null }
-    if (tool_calls.length) message.tool_calls = tool_calls
-    return { message, usage, finish, provider }
+    return acc.result(requestId)
   }
 }

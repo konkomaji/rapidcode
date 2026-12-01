@@ -1,25 +1,126 @@
 #!/usr/bin/env node
-// RapidCode entry point. The interactive session is milestone M1 (docs/SOP.md).
+// RapidCode entry point: argument parsing and start-up. The interactive session lives in tui/repl.ts.
 import { VERSION } from "./version.js"
+import { parseArgs } from "./args.js"
 
 const HELP = `rapidcode ${VERSION}  unofficial open-source terminal companion for Rapid Router
 
 Usage:
-  rapidcode                 interactive session            (milestone M1)
-  rapidcode -p "<prompt>"   one-shot headless run          (milestone M7)
-  rapidcode --version
-  rapidcode --help
+  rapidcode [options]           interactive session
+  rapidcode -p "<prompt>"       one-shot headless run          (milestone M7)
 
-Plan: docs/SOP.md    Design: docs/blueprint/
+Options:
+  -m, --model <id>      start with this model (any kind)
+  -c, --continue        resume the last session started in this folder
+  -v, --version         print the version
+  -h, --help            print this help
+
+Environment:
+  RAPIDROUTER_API_KEY   runtime key (sk-rr-v1-...)
+  RAPIDCODE_MODEL       start-up model
+  RAPIDCODE_HOME        state directory (default ~/.rapidcode)
+  RAPIDCODE_BASE_URL    API base (https only, or localhost)
+  NO_COLOR              disable colour
+
+In the session, /help lists commands. Switching model keeps the conversation.
+Exit codes: 0 ok, 1 runtime error, 2 usage error, 5 network or API failure.
 `
 
-const args = process.argv.slice(2)
-if (args.includes("--version") || args.includes("-v")) {
-  console.log(VERSION)
-} else if (args.includes("--help") || args.includes("-h")) {
-  console.log(HELP)
-} else {
-  console.log(HELP)
-  console.log("The interactive session is not built yet. Track it in docs/SOP.md (M1).")
-  process.exitCode = 2
+async function main(): Promise<number> {
+  const args = parseArgs(process.argv.slice(2))
+  if (args.error) {
+    process.stderr.write(`${args.error}\n\n${HELP}`)
+    return 2
+  }
+  if (args.version) {
+    console.log(VERSION)
+    return 0
+  }
+  if (args.help) {
+    console.log(HELP)
+    return 0
+  }
+  if (args.print !== undefined) {
+    process.stderr.write("Headless mode (-p) arrives in milestone M7. See docs/SOP.md.\n")
+    return 2
+  }
+
+  const { resolveBase, loadConfig, loadProjectSettings, resolveKey, resolveStartModel } = await import("./core/config.js")
+  const { Client } = await import("./core/api.js")
+  const { getCatalog, findExact } = await import("./core/catalog.js")
+  const { Session } = await import("./session/session.js")
+  const { SessionStore, listSessions, loadSession, newSessionId } = await import("./session/store.js")
+  const { Repl } = await import("./tui/repl.js")
+  const { spinner } = await import("./tui/ui.js")
+
+  let base: string
+  try {
+    base = resolveBase()
+  } catch (e) {
+    process.stderr.write((e as Error).message + "\n")
+    return 2
+  }
+  const cwd = process.cwd()
+  const cfg = loadConfig()
+  let key = resolveKey(cfg)
+  if (!key) {
+    if (!process.stdin.isTTY) {
+      process.stderr.write("No API key. Set RAPIDROUTER_API_KEY (a runtime key, sk-rr-v1-...).\n")
+      return 2
+    }
+    const { onboardKey } = await import("./tui/onboarding.js")
+    key = await onboardKey()
+    if (!key) return 2
+  }
+  if (key.startsWith("sk-rr-mgmt-")) {
+    process.stderr.write("RAPIDROUTER_API_KEY holds a management key. Chat needs a runtime key (sk-rr-v1-...).\n")
+    return 2
+  }
+
+  const stop = spinner("loading model catalog")
+  const catalog = await getCatalog({ base })
+  stop()
+  const notes: string[] = []
+  if (catalog.error && !catalog.entries.length) notes.push(`model catalog unavailable (${catalog.error}); /models --refresh to retry`)
+
+  const startId = resolveStartModel({ flag: args.model, cfg, project: loadProjectSettings(cwd) })
+  const start = findExact(catalog.entries, startId) ?? { id: startId, kind: "chat" as const }
+  if (catalog.entries.length && !findExact(catalog.entries, startId)) notes.push(`${startId} is not in the catalog; requests may fail. /model to pick another`)
+
+  const sessionLogs = cfg.sessionLogs !== false
+  let session
+  if (args.cont) {
+    const last = listSessions({ cwd }).find((s) => s.messages > 0)
+    if (last) {
+      session = Session.resume(loadSession(last.file), (id) => findExact(catalog.entries, id), start)
+      if (args.model && session.model.id !== start.id) session.switchModel(start)
+    } else notes.push("no earlier session in this folder; starting a new one")
+  }
+  session ??= new Session({ model: start, cwd, store: sessionLogs ? SessionStore.create(cwd, newSessionId()) : undefined })
+
+  const repl = new Repl({
+    client: new Client(key, { base }),
+    session,
+    catalog,
+    cwd,
+    base,
+    sessionLogs,
+    persistModel: true,
+    compactModel: cfg.compactModel,
+    processSigint: !process.stdin.isTTY,
+    version: VERSION,
+    notes,
+  })
+  repl.banner()
+  return repl.loop()
 }
+
+main().then(
+  (code) => {
+    process.exitCode = code
+  },
+  (e) => {
+    process.stderr.write(`rapidcode: ${(e as Error)?.stack ?? e}\n`)
+    process.exitCode = 1
+  },
+)

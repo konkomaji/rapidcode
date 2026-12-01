@@ -8,6 +8,7 @@ const OUT = "rapidcode-output"
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export function openFile(p: string): void {
+  if (process.env.RAPIDCODE_NO_OPEN) return
   try {
     const abs = path.resolve(p)
     if (process.platform === "win32") spawn("cmd", ["/c", "start", '""', abs], { detached: true, stdio: "ignore" }).unref()
@@ -18,6 +19,7 @@ export function openFile(p: string): void {
 }
 
 export function openUrl(u: string): void {
+  if (process.env.RAPIDCODE_NO_OPEN) return
   try {
     if (process.platform === "win32") spawn("cmd", ["/c", "start", '""', u], { detached: true, stdio: "ignore" }).unref()
     else spawn(process.platform === "darwin" ? "open" : "xdg-open", [u], { detached: true, stdio: "ignore" }).unref()
@@ -52,7 +54,14 @@ async function download(url: string): Promise<Buffer> {
 
 const cost = (n: unknown) => (typeof n === "number" ? c.dim(`  billed ${usd(n)}`) : "")
 
-export async function genImage(cl: Client, model: string, prompt: string): Promise<number> {
+/** What a media request produced; the REPL records it in the shared session history. */
+export interface MediaResult {
+  cost: number
+  files: string[]
+  text?: string
+}
+
+export async function genImage(cl: Client, model: string, prompt: string): Promise<MediaResult> {
   const stop = spinner("generating image")
   let d: any
   try {
@@ -62,18 +71,20 @@ export async function genImage(cl: Client, model: string, prompt: string): Promi
   }
   const items: any[] = d?.data ?? []
   if (!items.length) throw new Error("no image returned")
+  const files: string[] = []
   for (let i = 0; i < items.length; i++) {
     const it = items[i]
     const buf = it.b64_json ? Buffer.from(it.b64_json, "base64") : await download(it.url)
     const p = save("image", buf, "png", i)
+    files.push(p)
     console.log(c.green("  saved ") + p)
     openFile(p)
   }
   console.log(cost(d.cost))
-  return d.cost ?? 0
+  return { cost: d.cost ?? 0, files }
 }
 
-export async function genSpeech(cl: Client, model: string, input: string): Promise<number> {
+export async function genSpeech(cl: Client, model: string, input: string): Promise<MediaResult> {
   const stop = spinner("synthesising speech")
   let d: any
   try {
@@ -86,10 +97,10 @@ export async function genSpeech(cl: Client, model: string, input: string): Promi
   console.log(c.green("  saved ") + p)
   openFile(p)
   console.log(cost(d.cost))
-  return d.cost ?? 0
+  return { cost: d.cost ?? 0, files: [p] }
 }
 
-export async function transcribe(cl: Client, model: string, file: string): Promise<number> {
+export async function transcribe(cl: Client, model: string, file: string): Promise<MediaResult> {
   const p = file.trim().replace(/^["']|["']$/g, "")
   if (!fs.existsSync(p)) throw new Error(`file not found: ${p}`)
   const stop = spinner("transcribing")
@@ -99,12 +110,13 @@ export async function transcribe(cl: Client, model: string, file: string): Promi
   } finally {
     stop()
   }
-  console.log(d?.text ?? JSON.stringify(d))
+  const text = d?.text ?? JSON.stringify(d)
+  console.log(text)
   console.log(cost(d?.cost))
-  return d?.cost ?? 0
+  return { cost: d?.cost ?? 0, files: [], text }
 }
 
-export async function translate(cl: Client, model: string, text: string): Promise<number> {
+export async function translate(cl: Client, model: string, text: string): Promise<MediaResult> {
   void model // the gateway always serves sarvam/mayura
   const m = text.match(/^([a-z]{2}-[A-Z]{2})\s+(.*)$/s)
   const target = m ? m[1] : "hi-IN"
@@ -117,12 +129,13 @@ export async function translate(cl: Client, model: string, text: string): Promis
     stop()
   }
   console.log(c.dim(`  ${d?.source_language_code ?? "auto"} -> ${target}`))
-  console.log(d?.translated_text ?? JSON.stringify(d))
+  const out = d?.translated_text ?? JSON.stringify(d)
+  console.log(out)
   console.log(cost(d?.cost))
-  return d?.cost ?? 0
+  return { cost: d?.cost ?? 0, files: [], text: out }
 }
 
-export async function genVideo(cl: Client, model: string, prompt: string): Promise<number> {
+export async function genVideo(cl: Client, model: string, prompt: string): Promise<MediaResult> {
   let d: any = await cl.data("/videos/generations", { model, prompt })
   const spent = d?.cost ?? 0
   console.log(c.dim(`  render started (billed ${usd(spent)}), polling every 5s`))
@@ -142,5 +155,5 @@ export async function genVideo(cl: Client, model: string, prompt: string): Promi
   const p = save("video", await download(d.video), "mp4")
   console.log(c.green("  saved ") + p)
   openFile(p)
-  return spent
+  return { cost: spent, files: [p] }
 }

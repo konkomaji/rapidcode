@@ -1,0 +1,276 @@
+import type { Client } from "../core/api.js"
+import { describe, findExact, KINDS, search, type Entry, type Kind } from "../core/catalog.js"
+import { COMPACT_AT, estimateMessages, windowOf } from "../context/context.js"
+import { SYSTEM_PROMPT } from "../agent/turn.js"
+import type { Session } from "../session/session.js"
+import type { SessionInfo } from "../session/store.js"
+import { c, num, trunc, usd } from "../tui/ui.js"
+
+/** What a slash command may use. Implemented by the REPL. */
+export interface CommandHost {
+  session: Session
+  client: Client
+  catalog: Entry[]
+  print(s?: string): void
+  ask(prompt: string): Promise<string | null>
+  switchModel(e: Entry): void
+  refreshCatalog(): Promise<string | undefined>
+  compact(focus?: string): Promise<void>
+  resetSession(purge: boolean): void
+  resumeFrom(file: string): void
+  recentSessions(): SessionInfo[]
+  /** Run an abortable network action with a spinner; errors are printed, not thrown. */
+  run<T>(label: string, fn: (signal: AbortSignal) => Promise<T>): Promise<T | undefined>
+}
+
+export type CommandResult = "exit" | void
+
+export interface Command {
+  name: string
+  aliases?: string[]
+  usage: string
+  summary: string
+  run(host: CommandHost, args: string): Promise<CommandResult> | CommandResult
+}
+
+export function parseSlash(line: string): { name: string; args: string } {
+  const m = line.trim().match(/^\/(\S*)\s*([\s\S]*)$/)
+  return { name: (m?.[1] ?? "").toLowerCase(), args: (m?.[2] ?? "").trim() }
+}
+
+export function editDistance(a: string, b: string): number {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+  return dp[a.length][b.length]
+}
+
+export function suggest(name: string, names: string[]): string | undefined {
+  let best: { n: string; d: number } | undefined
+  for (const n of names) {
+    const d = n.startsWith(name) && name.length >= 2 ? 0 : editDistance(name, n)
+    if (!best || d < best.d) best = { n, d }
+  }
+  return best && best.d <= Math.max(2, Math.floor(name.length / 3)) ? best.n : undefined
+}
+
+/** Resolve a model query: exact id, unique search hit, or an interactive numbered pick. */
+export async function pickModel(host: CommandHost, query: string, kind?: Kind): Promise<Entry | undefined> {
+  const q = query.trim()
+  const pool = kind ? host.catalog.filter((e) => e.kind === kind) : host.catalog
+  const exact = findExact(pool, q)
+  if (exact) return exact
+  if (!host.catalog.length && q.includes("/")) {
+    host.print(c.yellow("catalog unavailable; using the id as typed (unverified)"))
+    return { id: q, kind: kind ?? "chat" }
+  }
+  const hits = search(pool, q)
+  if (!hits.length) {
+    host.print(`no model matches "${q}". Try /models.`)
+    return undefined
+  }
+  if (hits.length === 1) return hits[0]
+  const shown = hits.slice(0, 15)
+  shown.forEach((e, i) => host.print(`  ${String(i + 1).padStart(2)}. ${e.id.padEnd(44)} ${c.dim(e.kind === "chat" ? describe(e) : `[${e.kind}] ${describe(e)}`)}`))
+  if (hits.length > shown.length) host.print(c.dim(`  … ${hits.length - shown.length} more; refine the search`))
+  const ans = await host.ask(`pick 1-${shown.length} (Enter to cancel): `)
+  const n = Number(ans?.trim())
+  return Number.isInteger(n) && n >= 1 && n <= shown.length ? shown[n - 1] : undefined
+}
+
+function costTable(s: Session): string[] {
+  const rows = [...s.ledger.values()]
+  if (!rows.length) return [c.dim("no spend yet in this session")]
+  const out = [c.dim(`  ${"model / item".padEnd(48)} ${"req".padStart(4)} ${"in".padStart(9)} ${"cached".padStart(9)} ${"out".padStart(8)} ${"cost".padStart(10)}`)]
+  for (const r of rows.sort((a, b) => b.cost - a.cost)) {
+    out.push(`  ${trunc(r.label + (r.kind !== "chat" ? ` [${r.kind}]` : ""), 48).padEnd(48)} ${String(r.requests).padStart(4)} ${num(r.inTok).padStart(9)} ${num(r.cached).padStart(9)} ${num(r.outTok).padStart(8)} ${usd(r.cost).padStart(10)}`)
+  }
+  const saved = rows.reduce((t, r) => t + r.saved, 0)
+  out.push(`  ${c.bold("total " + usd(s.totalCost))}${saved > 0 ? c.dim(`  · cache saved ${usd(saved)}`) : ""}`)
+  return out
+}
+
+export function contextReport(s: Session): string[] {
+  const tokens = estimateMessages(s.messagesFor(SYSTEM_PROMPT))
+  const win = windowOf(s.model)
+  const turns = s.history.filter((m) => m.role === "user").length
+  const lines = [`  history   ${s.history.length} messages, ${turns} user turns${s.compactions ? `, compacted ${s.compactions}x` : ""}`]
+  if (win) {
+    const pct = tokens / win
+    const bar = "█".repeat(Math.min(20, Math.round(pct * 20))).padEnd(20, "░")
+    lines.push(`  tokens    ~${num(tokens)} of ${num(win)}  ${bar} ${Math.round(pct * 100)}%`)
+    lines.push(c.dim(`  auto-compaction at ${Math.round(COMPACT_AT * 100)}% of the current model's window; /compact to do it now`))
+  } else {
+    lines.push(`  tokens    ~${num(tokens)} (window of ${s.model.id} unknown)`)
+  }
+  lines.push(c.dim(`  history belongs to the session: switching model keeps all of it`))
+  return lines
+}
+
+export const COMMANDS: Command[] = [
+  {
+    name: "help",
+    aliases: ["?"],
+    usage: "/help",
+    summary: "list commands",
+    run(h) {
+      for (const cmd of COMMANDS) h.print(`  ${cmd.usage.padEnd(30)} ${c.dim(cmd.summary)}`)
+      h.print(c.dim("  End a line with \\ to continue it. Start a message with // to send a literal leading /."))
+      h.print(c.dim("  Ctrl+C aborts a reply; Ctrl+C twice or Ctrl+D at an empty prompt exits."))
+    },
+  },
+  {
+    name: "model",
+    aliases: ["m"],
+    usage: "/model [query]",
+    summary: "search and switch model (any kind); history is kept",
+    async run(h, args) {
+      let q = args
+      if (!q) {
+        h.print(`current: ${c.cyan(h.session.model.id)} ${c.dim(`[${h.session.kind}]`)}`)
+        q = (await h.ask("search models: "))?.trim() ?? ""
+        if (!q) return
+      }
+      const e = await pickModel(h, q)
+      if (e) h.switchModel(e)
+    },
+  },
+  {
+    name: "models",
+    usage: "/models [kind|query] [--refresh]",
+    summary: "list the catalog",
+    async run(h, args) {
+      const refresh = /(^|\s)--refresh(\s|$)/.test(args)
+      const q = args.replace(/(^|\s)--refresh(\s|$)/, " ").trim()
+      if (refresh || !h.catalog.length) {
+        const err = await h.refreshCatalog()
+        if (err) return h.print(c.red(`catalog fetch failed: ${err}`))
+      }
+      const list = (KINDS as string[]).includes(q) ? h.catalog.filter((e) => e.kind === q) : q ? search(h.catalog, q) : h.catalog
+      for (const e of list.slice(0, 60)) h.print(`  ${e.id.padEnd(46)} ${c.dim(e.kind === "chat" ? describe(e) : `[${e.kind}] ${describe(e)}`)}`)
+      h.print(c.dim(`  ${list.length} model${list.length === 1 ? "" : "s"}${list.length > 60 ? " (first 60 shown; add a query)" : ""}`))
+    },
+  },
+  {
+    name: "chat",
+    usage: "/chat",
+    summary: "return to the last chat model",
+    run(h) {
+      const id = h.session.lastChatModel
+      h.switchModel(findExact(h.catalog, id) ?? { id, kind: "chat" })
+    },
+  },
+  {
+    name: "context",
+    usage: "/context",
+    summary: "token meter for the current history",
+    run(h) {
+      for (const l of contextReport(h.session)) h.print(l)
+    },
+  },
+  {
+    name: "compact",
+    usage: "/compact [focus]",
+    summary: "summarise older turns to free context",
+    async run(h, args) {
+      await h.compact(args || undefined)
+    },
+  },
+  {
+    name: "cost",
+    usage: "/cost",
+    summary: "session spend by model and kind",
+    run(h) {
+      for (const l of costTable(h.session)) h.print(l)
+    },
+  },
+  {
+    name: "clear",
+    usage: "/clear [--purge]",
+    summary: "start a fresh conversation (--purge deletes the log)",
+    run(h, args) {
+      h.resetSession(args.includes("--purge"))
+    },
+  },
+  {
+    name: "resume",
+    usage: "/resume [n]",
+    summary: "continue an earlier session from this folder",
+    async run(h, args) {
+      const list = h.recentSessions().filter((s) => s.id !== h.session.id && s.messages > 0)
+      if (!list.length) return h.print(c.dim("no earlier sessions for this folder"))
+      let pick = args
+      if (!pick) {
+        list.forEach((s, i) =>
+          h.print(`  ${String(i + 1).padStart(2)}. ${new Date(s.mtimeMs).toLocaleString()}  ${String(s.messages).padStart(4)} msgs  ${c.dim(s.preview || "(no text)")}`),
+        )
+        pick = (await h.ask(`resume 1-${list.length} (Enter to cancel): `))?.trim() ?? ""
+      }
+      const n = Number(pick)
+      const s = Number.isInteger(n) && n >= 1 && n <= list.length ? list[n - 1] : list.find((x) => x.id === pick)
+      if (s) h.resumeFrom(s.file)
+    },
+  },
+  {
+    name: "balance",
+    usage: "/balance",
+    summary: "rupee balance and recent ledger rows",
+    async run(h) {
+      const { balance } = await import("./account.js")
+      await h.run("fetching balance", () => balance(h.client))
+    },
+  },
+  {
+    name: "usage",
+    usage: "/usage [7|30]",
+    summary: "spend, requests and tokens for this key",
+    async run(h, args) {
+      const { usage } = await import("./account.js")
+      await h.run("fetching usage", () => usage(h.client, args.trim() === "30" ? 30 : 7))
+    },
+  },
+  {
+    name: "logs",
+    usage: "/logs [n]",
+    summary: "recent requests with status and cost",
+    async run(h, args) {
+      const { logs } = await import("./account.js")
+      await h.run("fetching logs", () => logs(h.client, Number(args) || 10))
+    },
+  },
+  {
+    name: "key",
+    usage: "/key",
+    summary: "this key's limit, usage and remaining",
+    async run(h) {
+      const { keyInfo } = await import("./account.js")
+      await h.run("fetching key", () => keyInfo(h.client))
+    },
+  },
+  {
+    name: "topup",
+    usage: "/topup",
+    summary: "open the dashboard to add credit",
+    async run() {
+      const { topup } = await import("./account.js")
+      topup()
+    },
+  },
+  {
+    name: "exit",
+    aliases: ["quit", "q"],
+    usage: "/exit",
+    summary: "leave (the session is saved; resume with --continue)",
+    run: () => "exit",
+  },
+]
+
+export function findCommand(name: string): Command | undefined {
+  return COMMANDS.find((cmd) => cmd.name === name || cmd.aliases?.includes(name))
+}
+
+export function commandNames(): string[] {
+  return COMMANDS.flatMap((cmd) => [cmd.name, ...(cmd.aliases ?? [])])
+}
