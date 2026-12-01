@@ -5,8 +5,20 @@ import { findExact, getCatalog, type CatalogState, type Entry } from "../core/ca
 import { updateConfig } from "../core/config.js"
 import { isAbort } from "../core/errors.js"
 import { COMPACT_AT, estimateMessages, windowOf } from "../context/context.js"
-import { compactHistory, ensureFits, runChatTurn, SYSTEM_PROMPT, type TurnDeps } from "../agent/turn.js"
+import { compactHistory, SYSTEM_PROMPT } from "../agent/turn.js"
+import { buildSystemPrompt, runAgentTurn, type AgentDeps, type AgentUI, type ApprovalAnswer, type ApprovalRequest } from "../agent/loop.js"
 import { commandNames, findCommand, parseSlash, suggest, type CommandHost } from "../commands/slash.js"
+import {
+  gateContext,
+  loadPermissionState,
+  MODES,
+  projectRulesPath,
+  saveProjectAllow,
+  trustProject,
+  type Mode,
+  type PermissionState,
+} from "../permissions/permissions.js"
+import type { TodoItem, Tool } from "../tools/registry.js"
 import { Session } from "../session/session.js"
 import { listSessions, loadSession, newSessionId, SessionStore, type SessionInfo } from "../session/store.js"
 import type { MediaResult } from "../modalities/media.js"
@@ -29,6 +41,12 @@ export interface ReplOptions {
   processSigint?: boolean
   version?: string
   notes?: string[]
+  /** Agent tools; empty means chat only. */
+  tools?: Tool[]
+  mode?: Mode
+  /** yolo may only be entered when the process was started with --dangerously-skip-permissions. */
+  allowYolo?: boolean
+  maxSteps?: number
 }
 
 /** Queue of input lines so piped input and interactive input behave the same. */
@@ -37,7 +55,11 @@ class Lines {
   private waiters: ((s: string | null) => void)[] = []
   closed = false
 
-  constructor(private rl: readline.Interface) {
+  constructor(
+    private rl: readline.Interface,
+    private echo: (s: string) => void,
+    private terminal: boolean,
+  ) {
     rl.on("line", (l) => {
       const w = this.waiters.shift()
       if (w) w(l)
@@ -50,11 +72,21 @@ class Lines {
   }
 
   next(prompt: string): Promise<string | null> {
-    if (this.queue.length) return Promise.resolve(this.queue.shift()!)
+    if (this.queue.length) {
+      const l = this.queue.shift()!
+      // piped input: show the prompt and answer so transcripts read like a session
+      if (!this.terminal) this.echo(prompt + l + "\n")
+      return Promise.resolve(l)
+    }
     if (this.closed) return Promise.resolve(null)
     this.rl.setPrompt(prompt)
     this.rl.prompt()
     return new Promise((r) => this.waiters.push(r))
+  }
+
+  /** Resolve pending reads with null (Ctrl+C during an approval prompt). */
+  cancelPending(): void {
+    for (const w of this.waiters.splice(0)) w(null)
   }
 }
 
@@ -67,11 +99,20 @@ export class Repl implements CommandHost {
   private out: Writable
   private busy?: AbortController
   private lastInterrupt = 0
+  mode: Mode
+  private perms: PermissionState
+  private sessionAllow: string[] = []
+  private tools: Tool[]
+  private system: string
 
   constructor(private opts: ReplOptions) {
     this.session = opts.session
     this.client = opts.client
     this.catalog = opts.catalog.entries
+    this.tools = opts.tools ?? []
+    this.mode = opts.mode ?? "default"
+    this.perms = loadPermissionState(opts.cwd)
+    this.system = this.tools.length ? buildSystemPrompt({ cwd: opts.cwd, toolsEnabled: true }) : SYSTEM_PROMPT
     this.out = opts.output ?? process.stdout
     const input = opts.input ?? process.stdin
     const terminal = Boolean((input as NodeJS.ReadStream).isTTY && (this.out as NodeJS.WriteStream).isTTY)
@@ -88,7 +129,7 @@ export class Repl implements CommandHost {
         return [hits, line]
       },
     })
-    this.lines = new Lines(this.rl)
+    this.lines = new Lines(this.rl, (t) => this.out.write(t), terminal)
     this.rl.on("SIGINT", () => this.interrupt())
     opts.catalog.refreshing?.then(
       (entries) => {
@@ -190,20 +231,82 @@ export class Repl implements CommandHost {
 
   // ---- loop ----
 
-  private deps(): TurnDeps {
-    return { client: this.client, session: this.session, compactModel: this.opts.compactModel }
+  setMode(m: Mode): void {
+    if (m === "yolo" && !this.opts.allowYolo) {
+      this.print(c.red("yolo mode needs the --dangerously-skip-permissions flag at start-up"))
+      return
+    }
+    this.mode = m
+    this.print(`permission mode: ${modeLabel(m)}`)
+  }
+
+  permissionLines(): string[] {
+    const st = this.perms
+    const lines = [`  mode      ${modeLabel(this.mode)}   ${c.dim(`(switch: /permissions ${MODES.filter((m) => m !== "yolo").join("|")})`)}`]
+    const list = (label: string, xs: string[]) => lines.push(`  ${label.padEnd(9)} ${xs.length ? xs.join(", ") : c.dim("none")}`)
+    list("deny", [...st.user.deny, ...st.project.deny])
+    list("allow", [...st.user.allow, ...(st.projectTrusted ? st.project.allow : [])])
+    if (st.projectNeedsTrust) lines.push(c.yellow(`  project allow rules in ${projectRulesPath(this.opts.cwd)} are not trusted yet and are ignored`))
+    list("session", this.sessionAllow)
+    lines.push(c.dim("  files: ~/.rapidcode/permissions.json (yours), .rapidcode/permissions.json (project; allow rules need trust)"))
+    return lines
+  }
+
+  private async rememberRule(rule: string): Promise<void> {
+    if (!this.sessionAllow.includes(rule)) this.sessionAllow.push(rule)
+    const ans = await this.ask(`  save ${c.bold(rule)} to .rapidcode/permissions.json for next time? [y/N] `)
+    if (/^y(es)?$/i.test(ans?.trim() ?? "")) {
+      try {
+        saveProjectAllow(this.opts.cwd, rule)
+        this.perms = loadPermissionState(this.opts.cwd)
+        this.print(c.dim("  saved"))
+      } catch (e) {
+        this.print(c.red(`  could not save: ${(e as Error).message}`))
+      }
+    } else this.print(c.dim("  allowed for this session only"))
+  }
+
+  /** A cloned repo must not be able to pre-approve commands: ask once per version of its rules file. */
+  async checkTrust(): Promise<void> {
+    if (!this.perms.projectNeedsTrust || !this.tools.length) return
+    const p = this.perms.project
+    this.print(c.yellow(`This project's ${projectRulesPath(this.opts.cwd)} wants to widen permissions:`))
+    for (const r of p.allow) this.print(`  allow ${r}`)
+    for (const d of p.additionalDirectories) this.print(`  extra directory ${d}`)
+    const ans = await this.ask("Trust these rules for this folder? [y/N] ")
+    if (/^y(es)?$/i.test(ans?.trim() ?? "")) {
+      trustProject(this.opts.cwd)
+      this.perms = loadPermissionState(this.opts.cwd)
+      this.print(c.dim("trusted; editing the file asks again"))
+    } else this.print(c.dim("ignored for now; deny rules still apply"))
+  }
+
+  private deps(): AgentDeps {
+    return {
+      client: this.client,
+      session: this.session,
+      compactModel: this.opts.compactModel,
+      system: this.system,
+      tools: this.tools,
+      cwd: this.opts.cwd,
+      maxSteps: this.opts.maxSteps,
+      gate: () => gateContext(this.perms, this.mode, this.opts.cwd, this.sessionAllow),
+      onAlwaysRule: (rule) => this.rememberRule(rule),
+    }
   }
 
   private promptText(): string {
     const s = this.session
     const media = s.kind !== "chat"
     const model = c.cyan(s.model.id) + (media ? c.magenta(` [${s.kind}] ◆`) : "")
-    return `${model}  ${c.dim(usd(s.totalCost))}  ${c.dim(shortCwd(this.opts.cwd))} > `
+    const mode = this.mode === "default" || media ? "" : "  " + modeLabel(this.mode)
+    return `${model}${mode}  ${c.dim(usd(s.totalCost))}  ${c.dim(shortCwd(this.opts.cwd))} > `
   }
 
   private interrupt(): void {
     if (this.busy) {
       this.busy.abort()
+      this.lines.cancelPending()
       return
     }
     if (this.rl.line) {
@@ -240,6 +343,10 @@ export class Repl implements CommandHost {
     this.print(`  model ${c.cyan(s.model.id)} ${c.dim(`[${s.kind}]`)}   cwd ${shortCwd(this.opts.cwd)}`)
     if (s.history.length) this.print(c.dim(`  resumed ${s.history.length} messages · ${usd(s.totalCost)} spent so far`))
     for (const n of this.opts.notes ?? []) this.print(c.yellow("  " + n))
+    if (this.tools.length) {
+      this.print(`  tools ${s.model.tools === false ? c.yellow("off: this model has no tool support (chat only)") : `on · permission mode ${modeLabel(this.mode)}`}`)
+      if (this.mode === "yolo") this.print(c.red("  YOLO MODE: every tool call runs without asking, including shell commands."))
+    }
     this.print(c.dim("  /help for commands · /model to switch (history is kept) · Ctrl+C aborts"))
   }
 
@@ -247,6 +354,7 @@ export class Repl implements CommandHost {
     const onSig = () => this.interrupt()
     if (this.opts.processSigint) process.on("SIGINT", onSig)
     try {
+      await this.checkTrust()
       for (;;) {
         const raw = await this.readInput()
         if (raw === null) break
@@ -286,69 +394,139 @@ export class Repl implements CommandHost {
   private async chat(text: string): Promise<void> {
     const ctrl = new AbortController()
     this.busy = ctrl
-    let stop = spinner("thinking")
-    let started = false
+    const before = this.ledgerTotals()
+    let stop: () => void = () => {}
+    let midLine = false
+    const endLine = () => {
+      if (midLine) this.out.write("\n")
+      midLine = false
+    }
+    const ui: AgentUI = {
+      onStep: () => {
+        stop()
+        stop = spinner("thinking")
+      },
+      onText: (s) => {
+        stop()
+        const clean = sanitize(s)
+        this.out.write(clean)
+        if (clean) midLine = !clean.endsWith("\n")
+      },
+      notify: (m) => {
+        stop()
+        endLine()
+        this.print(c.dim(m))
+        stop = spinner("summarising older turns")
+      },
+      onToolStart: (_call, summary) => {
+        stop()
+        endLine()
+        this.print(`  ${c.cyan("●")} ${summary}`)
+        stop = spinner("running")
+      },
+      onToolEnd: (_call, r) => {
+        stop()
+        const first = (r.display ?? r.content.split("\n")[0] ?? "").slice(0, 160)
+        this.print(`    ${c.dim("⎿")} ${r.isError ? c.red(sanitize(first)) : c.dim(sanitize(first))}`)
+      },
+      approve: async (req) => {
+        stop()
+        endLine()
+        return this.approve(req)
+      },
+      ask: async (q) => {
+        stop()
+        endLine()
+        this.print(`  ${c.yellow("?")} ${sanitize(q)}`)
+        return this.ask("  > ")
+      },
+      showTodos: (items) => {
+        stop()
+        endLine()
+        this.printTodos(items)
+      },
+    }
     try {
-      await ensureFits(
-        this.deps(),
-        text,
-        (note) => {
-          stop()
-          this.print(c.dim(note))
-          stop = spinner("summarising older turns")
-        },
-        ctrl.signal,
-      )
+      const out = await runAgentTurn(this.deps(), text, ui, ctrl.signal)
       stop()
-      stop = spinner("thinking")
-      const outcome = await runChatTurn(this.deps(), text, {
-        signal: ctrl.signal,
-        onText: (s) => {
-          if (!started) {
-            stop()
-            started = true
-          }
-          this.out.write(sanitize(s))
-        },
-      })
-      stop()
-      if (started) this.out.write("\n")
-      if (outcome.aborted) {
-        this.print(c.dim(started ? "interrupted; the partial reply is kept in history" : "interrupted; nothing was added to history"))
-      } else if (outcome.result) {
-        if (!started) this.print(c.dim("(empty reply)"))
-        for (const l of this.turnLines(outcome.result)) this.print(l)
+      endLine()
+      const notes: Record<string, string> = {
+        aborted: "interrupted; history is kept valid (partial reply and cancelled tool calls are recorded)",
+        step_limit: `stopped after ${out.steps} steps (the step limit); say "continue" to go on`,
+        repeated_failure: "stopped: the same tool call failed 3 times",
+        malformed_args: "stopped: the model sent malformed tool arguments 3 times in a row",
       }
+      if (out.stop !== "done") this.print(out.stop === "aborted" ? c.dim(notes.aborted) : c.yellow(notes[out.stop]))
+      else if (!out.last?.message.content && !out.toolCalls) this.print(c.dim("(empty reply)"))
+      for (const l of this.turnLines(out.last, before, out.steps, out.toolCalls)) this.print(l)
     } catch (e) {
       stop()
-      if (started) this.out.write("\n")
+      endLine()
       if (e instanceof StreamAborted || isAbort(e) || ctrl.signal.aborted) this.print(c.dim("interrupted"))
       else this.print(c.red(explain(e)))
     } finally {
+      stop()
       this.busy = undefined
     }
   }
 
-  private turnLines(r: ChatResult): string[] {
-    const u = r.usage
-    const parts: string[] = []
-    if (u) {
-      const cached = u.prompt_tokens_details?.cached_tokens ?? 0
-      parts.push(`${num(u.prompt_tokens ?? 0)} in${cached ? ` (${num(cached)} cached)` : ""}`)
-      parts.push(`${num(u.completion_tokens ?? 0)} out`)
-      if (typeof u.cost === "number") parts.push(usd(u.cost))
-      if (typeof u.cost_without_cache === "number" && typeof u.cost === "number" && u.cost_without_cache > u.cost) parts.push(`saved ${usd(u.cost_without_cache - u.cost)}`)
-    } else parts.push("usage not reported")
-    parts.push(`session ${usd(this.session.totalCost)}`)
-    if (r.autoChosen) parts.push(`auto -> ${r.autoChosen}`)
-    if (r.provider) parts.push(`via ${r.provider}`)
-    const out = ["  " + c.dim(parts.join(" · "))]
-    if (r.finish === "length") out.push(c.yellow("  the reply stopped at the output token limit"))
-    if (r.transforms?.includes("middle-out")) out.push(c.yellow("  Rapid Router trimmed the middle of the history to fit (middle-out); /compact keeps a summary instead"))
-    if (r.warning === "reasoning_consumed_budget") out.push(c.yellow("  the model spent its output budget on reasoning, so the reply may be short or empty"))
-    return out
+  private async approve(req: ApprovalRequest): Promise<ApprovalAnswer> {
+    this.print(`  ${c.yellow("?")} ${c.bold(sanitize(req.summary))}  ${c.dim(`(${req.reason})`)}`)
+    if (req.detail) {
+      for (const l of sanitize(req.detail).split("\n")) {
+        this.print("    " + (l.startsWith("- ") ? c.red(l) : l.startsWith("+ ") ? c.green(l) : c.dim(l)))
+      }
+    }
+    const defYes = req.risk === "read" || req.risk === "write"
+    const opts = (defYes ? "[Y]es / [n]o" : "[y]es / [N]o") + (req.rule ? ` / [a]lways ${c.dim(req.rule)}` : "")
+    const ans = await this.ask(`  allow? ${opts}: `)
+    if (ans === null) return "no"
+    const a = ans.trim().toLowerCase()
+    if (!a) return defYes ? "yes" : "no"
+    if (a === "y" || a === "yes") return "yes"
+    if ((a === "a" || a === "always") && req.rule) return "always"
+    return "no"
   }
 
+  private printTodos(items: TodoItem[]): void {
+    for (const t of items) {
+      const box = t.status === "done" ? c.green("[x]") : t.status === "in_progress" ? c.yellow("[~]") : "[ ]"
+      this.print(`  ${box} ${t.status === "done" ? c.dim(sanitize(t.text)) : sanitize(t.text)}`)
+    }
+  }
+
+  private ledgerTotals() {
+    const t = { inTok: 0, outTok: 0, cached: 0, cost: 0, saved: 0 }
+    for (const r of this.session.ledger.values()) {
+      t.inTok += r.inTok
+      t.outTok += r.outTok
+      t.cached += r.cached
+      t.cost += r.cost
+      t.saved += r.saved
+    }
+    return t
+  }
+
+  private turnLines(r: ChatResult | undefined, before: ReturnType<Repl["ledgerTotals"]>, steps = 1, toolCalls = 0): string[] {
+    const now = this.ledgerTotals()
+    const d = { inTok: now.inTok - before.inTok, outTok: now.outTok - before.outTok, cached: now.cached - before.cached, cost: now.cost - before.cost, saved: now.saved - before.saved }
+    const parts: string[] = []
+    if (d.inTok || d.outTok || d.cost) {
+      parts.push(`${num(d.inTok)} in${d.cached ? ` (${num(d.cached)} cached)` : ""}`)
+      parts.push(`${num(d.outTok)} out`)
+      parts.push(usd(d.cost))
+      if (d.saved > 0) parts.push(`saved ${usd(d.saved)}`)
+    } else parts.push("usage not reported")
+    if (steps > 1 || toolCalls) parts.push(`${steps} steps, ${toolCalls} tool calls`)
+    parts.push(`session ${usd(this.session.totalCost)}`)
+    if (r?.autoChosen) parts.push(`auto -> ${r.autoChosen}`)
+    if (r?.provider) parts.push(`via ${r.provider}`)
+    const out = ["  " + c.dim(parts.join(" · "))]
+    if (r?.finish === "length") out.push(c.yellow("  the reply stopped at the output token limit"))
+    if (r?.transforms?.includes("middle-out")) out.push(c.yellow("  Rapid Router trimmed the middle of the history to fit (middle-out); /compact keeps a summary instead"))
+    if (r?.warning === "reasoning_consumed_budget") out.push(c.yellow("  the model spent its output budget on reasoning, so the reply may be short or empty"))
+    return out
+  }
   /** Media prompt: generate, then record a short note in the shared history so chat models know what was made. */
   private async media(text: string): Promise<void> {
     const s = this.session
@@ -377,4 +555,8 @@ export class Repl implements CommandHost {
     s.append([{ role: "user", content: `[${kind} request to ${model}] ${text}` }, { role: "assistant", content: note }], model)
     this.print("  " + c.dim(`${kind} · ${usd(r.cost)} · session ${usd(s.totalCost)} · noted in history`))
   }
+}
+
+function modeLabel(m: Mode): string {
+  return m === "default" ? "default" : m === "yolo" ? c.red("yolo") : c.yellow(m)
 }

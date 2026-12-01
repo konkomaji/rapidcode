@@ -15,6 +15,8 @@ export interface TurnDeps {
   session: Session
   /** Model for summaries; defaults to the current chat model. */
   compactModel?: string
+  /** System prompt; defaults to SYSTEM_PROMPT. Must stay the same for the whole session. */
+  system?: string
 }
 
 export interface TurnOutcome {
@@ -34,7 +36,7 @@ export async function runChatTurn(
   try {
     const result = await client.chatStream({
       model,
-      messages: [...session.messagesFor(SYSTEM_PROMPT), user],
+      messages: [...session.messagesFor(deps.system ?? SYSTEM_PROMPT), user],
       signal: cb.signal,
       onText: cb.onText,
       onReasoning: cb.onReasoning,
@@ -92,11 +94,12 @@ export async function ensureFits(
   signal?: AbortSignal,
 ): Promise<CompactOutcome | undefined> {
   const window = windowOf(deps.session.model)
-  const tokens = estimateMessages(deps.session.messagesFor(SYSTEM_PROMPT)) + estimateMessages([{ role: "user", content: input }])
+  const system = deps.system ?? SYSTEM_PROMPT
+  const tokens = estimateMessages(deps.session.messagesFor(system)) + estimateMessages([{ role: "user", content: input }])
   if (!needsCompaction(tokens, window)) return undefined
   notify(`context ~${tokens.toLocaleString("en-US")} tokens is over 80% of ${deps.session.model.id}'s ${window!.toLocaleString("en-US")} window; summarising older turns`)
   let out = await compactHistory(deps, { keepTurns: 2, signal })
-  const after = estimateMessages(deps.session.messagesFor(SYSTEM_PROMPT)) + estimateMessages([{ role: "user", content: input }])
+  const after = estimateMessages(deps.session.messagesFor(system)) + estimateMessages([{ role: "user", content: input }])
   if (needsCompaction(after, window)) out = await compactHistory(deps, { keepTurns: 0, signal })
   return out
 }

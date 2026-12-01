@@ -12,6 +12,11 @@ Usage:
 Options:
   -m, --model <id>      start with this model (any kind)
   -c, --continue        resume the last session started in this folder
+  --permission-mode <m> default | acceptEdits | plan   (default: default)
+  --dangerously-skip-permissions
+                        yolo: run every tool call without asking
+  --max-steps <n>       tool-loop steps per turn (default 40)
+  --no-tools            chat only, no file or shell tools
   -v, --version         print the version
   -h, --help            print this help
 
@@ -52,6 +57,7 @@ async function main(): Promise<number> {
   const { SessionStore, listSessions, loadSession, newSessionId } = await import("./session/store.js")
   const { Repl } = await import("./tui/repl.js")
   const { spinner } = await import("./tui/ui.js")
+  const { builtinTools } = await import("./tools/builtin.js")
 
   let base: string
   try {
@@ -110,6 +116,10 @@ async function main(): Promise<number> {
     processSigint: !process.stdin.isTTY,
     version: VERSION,
     notes,
+    tools: args.noTools ? [] : builtinTools(),
+    mode: args.yolo ? "yolo" : ((args.permissionMode ?? (["default", "acceptEdits", "plan"].includes(String(cfg.permissionMode)) ? cfg.permissionMode : "default")) as "default" | "acceptEdits" | "plan"),
+    allowYolo: Boolean(args.yolo),
+    maxSteps: args.maxSteps,
   })
   repl.banner()
   return repl.loop()

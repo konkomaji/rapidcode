@@ -108,6 +108,20 @@ Rules (`.rapidcode/permissions.json`)
 - Paths are resolved with `realpath` and compared against the workspace and `additionalDirectories`; symlink escapes are denied.
 - Approval prompt offers: yes once, yes always for this exact rule (written to the project rules file only on explicit confirmation), no. Edits show a unified diff.
 
+## Implementation notes (M2)
+
+Code: `src/tools/registry.ts` (contract, validation), `src/tools/builtin.ts`, `src/tools/diff.ts`, `src/permissions/permissions.ts`, `src/agent/loop.ts`.
+
+- Gate order, first match wins: deny rules, `yolo`, `plan` (anything but read is denied without asking), allow rules, sensitive files, mode default.
+- Sensitive files (`.env`, `.env.*` except `.env.example`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `credentials`, `.npmrc`, `.netrc`) are **asked**, not silently denied, in every mode but `yolo`; an explicit allow rule (for example `read(.env)`) lets them through. This keeps the T13 protection without blocking legitimate work.
+- Rule kinds: `read(...)` covers `read_file`, `list_files`, `grep`; `write(...)` covers `write_file` and `edit_file`; `edit(...)` covers `edit_file` only; `bash(...)`; or a tool's own name. A path pattern with no `/` matches a file name at any depth (like `.gitignore`).
+- A command substitution (`$(...)` or backticks) is never auto-allowed; its contents are still checked against deny rules. `2>&1` style redirects are not treated as separators.
+- Project allow rules and `additionalDirectories` need a one-time trust prompt per version of the file (SHA-256 of the file, keyed by folder, in `~/.rapidcode/trust.json`). Project deny rules apply at once. User rules live in `~/.rapidcode/permissions.json`.
+- "Always" adds the narrowest rule to the session; saving it to `.rapidcode/permissions.json` is a second, explicit yes. Compound commands get no "always".
+- Child processes get the environment without `RAPIDROUTER_*_KEY` and without any value containing `sk-rr-`. Abort and timeout kill the whole process tree (`taskkill /T` on Windows, process group elsewhere).
+- Stops: 40 steps (`--max-steps`), the same failing call 3 times, or 3 consecutive rounds of malformed arguments.
+- Not yet built from the tables above: per-turn cost cap and session cap (M3), `/retry`, `web_fetch` (M5).
+
 ## Prompt-injection stance
 
 Tool output and file contents are untrusted data. The system prompt tells the model so, and the permission gate does not rely on the model's judgement: a prompt-injected "run this command" still needs approval or a pre-existing allow rule. `web_fetch` content is wrapped and labelled as untrusted.

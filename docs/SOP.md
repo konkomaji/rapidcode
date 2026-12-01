@@ -41,7 +41,7 @@ docs/
 
 ## M1. Interactive chat with live model switching
 
-**Status:** implemented on `feat/m1-chat-and-memory`. Also pulled forward: `/context` and `/compact` (M5), session save and resume (M6). Per-project persistent input history is still open.
+**Status:** done (merged in PR #5). Also pulled forward: `/context` and `/compact` (M5), session save and resume (M6). Per-project persistent input history is still open.
 
 **Goal:** a usable terminal chat that can change model at any moment.
 
@@ -61,6 +61,8 @@ Acceptance
 Tests: SSE parser unit tests (split chunks, usage-only final chunk, `[DONE]`, mid-stream error), mock-server integration test for a full streamed turn, picker unit tests.
 
 ## M2. Agent: tools, permissions, loop
+
+**Status:** implemented on `main`. All three acceptance criteria have tests (`test/integration/agent.test.ts`). Not yet: `/retry` after a dropped stream.
 
 **Goal:** the model can read, edit and run things safely.
 

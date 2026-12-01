@@ -25,7 +25,7 @@ RapidCode is a coding agent and control plane that lives in your terminal and sp
 
 > **Unofficial.** RapidCode is an independent community project. It is not made, endorsed or supported by Rapid Router. See the [disclaimer](#disclaimer).
 
-> **Status: early.** The interactive chat session (milestone M1) works: streaming chat, live model switching with the conversation kept, compaction, and saved sessions you can resume. Agent tools (M2) come next; see [docs/SOP.md](docs/SOP.md). Contributions are welcome.
+> **Status: early.** Milestones M1 and M2 work: streaming chat, live model switching with the conversation kept, compaction, saved sessions, and an agent that reads, edits and runs commands behind a permission gate. Money controls (M3) come next; see [docs/SOP.md](docs/SOP.md). Contributions are welcome.
 
 ## Why RapidCode
 
@@ -80,8 +80,11 @@ In the session:
 | `/compact [focus]` | summarise older turns now (also automatic at 80% of the model window) |
 | `/cost` | spend by model |
 | `/resume`, `/clear [--purge]` | earlier sessions; start fresh |
+| `/permissions [mode]` | show rules; switch `default`, `acceptEdits` or `plan` |
 | `/balance`, `/usage`, `/logs`, `/key`, `/topup` | account |
 | `/help`, `/exit` | |
+
+With a chat model selected, the agent can read, search, edit and run commands in the current folder. Reads inside the folder run freely; edits and commands ask first, with a diff for edits. `--permission-mode acceptEdits` lets edits through, `plan` makes the session read-only, and `--no-tools` turns tools off. Rules go in `.rapidcode/permissions.json`, for example `{ "allow": ["bash(npm test)"], "deny": ["bash(rm -rf *)"] }`; see [docs/blueprint/03](docs/blueprint/03-agent-loop-and-tools.md).
 
 End a line with `\` to continue it. Ctrl+C aborts a reply; Ctrl+C twice or Ctrl+D exits. How memory works across model switches: [docs/blueprint/04](docs/blueprint/04-model-switching-and-modalities.md#conversation-memory).
 

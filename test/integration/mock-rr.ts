@@ -113,6 +113,35 @@ export async function startMock(): Promise<Mock> {
       res.write(chunk({ error: { code: "provider_error", message: "upstream died", status: 502 } }))
       return res.end()
     }
+    // scripted tool calls: a user message "TOOLS:[{name,args,extra?}]" makes the model call those tools;
+    // after tool results arrive it answers "done:<tool messages>:<first tool result>"
+    const lastMsg = msgs[msgs.length - 1]
+    const lastUser = [...msgs].reverse().find((m) => m.role === "user")
+    const loopScript = typeof lastUser?.content === "string" && lastUser.content.startsWith("LOOP:") ? lastUser.content.slice(5) : undefined
+    if (lastMsg?.role === "tool" && !loopScript) {
+      let k = msgs.length - 1
+      while (k >= 0 && msgs[k].role === "tool") k--
+      const results = msgs.slice(k + 1)
+      res.write(textChunk(model, `done:${results.length}:${String(results[0].content).slice(0, 80)}`))
+      res.write(usageChunk(model))
+      return res.end("data: [DONE]\n\n")
+    }
+    const script = loopScript
+      ? JSON.parse(loopScript)
+      : typeof lastMsg?.content === "string" && lastMsg.content.startsWith("TOOLS:")
+        ? JSON.parse(lastMsg.content.slice(6))
+        : undefined
+    if (script) {
+      script.forEach((t: any, i: number) => {
+        const args = typeof t.raw === "string" ? t.raw : JSON.stringify(t.args ?? {})
+        const half = Math.floor(args.length / 2)
+        res.write(chunk({ choices: [{ index: 0, delta: { tool_calls: [{ index: i, id: `call_${i}`, type: "function", function: { name: t.name, arguments: args.slice(0, half) }, ...(t.extra ? { extra_content: t.extra } : {}) }] } }] }))
+        res.write(chunk({ choices: [{ index: 0, delta: { tool_calls: [{ index: i, function: { arguments: args.slice(half) } }] } }] }))
+      })
+      res.write(chunk({ choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }] }))
+      res.write(usageChunk(model))
+      return res.end("data: [DONE]\n\n")
+    }
     // default: text that proves which model answered and how much history it received, split across writes
     const reply = `ok:${model}:${msgs.length}`
     const whole = textChunk(model, reply.slice(0, 4)) + textChunk(model, reply.slice(4)) + usageChunk(model) + "data: [DONE]\n\n"

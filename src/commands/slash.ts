@@ -4,6 +4,7 @@ import { COMPACT_AT, estimateMessages, windowOf } from "../context/context.js"
 import { SYSTEM_PROMPT } from "../agent/turn.js"
 import type { Session } from "../session/session.js"
 import type { SessionInfo } from "../session/store.js"
+import { MODES, type Mode } from "../permissions/permissions.js"
 import { c, num, trunc, usd } from "../tui/ui.js"
 
 /** What a slash command may use. Implemented by the REPL. */
@@ -19,6 +20,9 @@ export interface CommandHost {
   resetSession(purge: boolean): void
   resumeFrom(file: string): void
   recentSessions(): SessionInfo[]
+  mode: Mode
+  setMode(m: Mode): void
+  permissionLines(): string[]
   /** Run an abortable network action with a spinner; errors are printed, not thrown. */
   run<T>(label: string, fn: (signal: AbortSignal) => Promise<T>): Promise<T | undefined>
 }
@@ -176,6 +180,22 @@ export const COMMANDS: Command[] = [
     summary: "summarise older turns to free context",
     async run(h, args) {
       await h.compact(args || undefined)
+    },
+  },
+  {
+    name: "permissions",
+    aliases: ["perm"],
+    usage: "/permissions [mode]",
+    summary: "show rules; switch default | acceptEdits | plan",
+    run(h, args) {
+      const want = args.trim()
+      if (want) {
+        const m = MODES.find((x) => x.toLowerCase() === want.toLowerCase())
+        if (!m) return h.print(`unknown mode "${want}". Modes: ${MODES.join(", ")}`)
+        h.setMode(m)
+        return
+      }
+      for (const l of h.permissionLines()) h.print(l)
     },
   },
   {

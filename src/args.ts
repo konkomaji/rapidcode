@@ -4,8 +4,14 @@ export interface Args {
   model?: string
   cont?: boolean
   print?: string
+  permissionMode?: string
+  yolo?: boolean
+  maxSteps?: number
+  noTools?: boolean
   error?: string
 }
+
+const MODES = ["default", "acceptEdits", "plan"]
 
 export function parseArgs(argv: string[]): Args {
   const a: Args = {}
@@ -18,11 +24,24 @@ export function parseArgs(argv: string[]): Args {
       if (v === undefined) a.error = `${name} needs a value`
       return v
     }
-    if (x === "-h" || x === "--help") a.help = true
-    else if (x === "-v" || x === "--version") a.version = true
-    else if (x === "-c" || x === "--continue") a.cont = true
-    else if (x === "-m" || x === "--model" || x.startsWith("--model=")) a.model = val("--model")
-    else if (x === "-p" || x === "--print" || x.startsWith("--print=")) a.print = val("-p") ?? ""
+    const is = (...names: string[]) => names.includes(x) || names.some((n) => n.startsWith("--") && x.startsWith(n + "="))
+    if (is("-h", "--help")) a.help = true
+    else if (is("-v", "--version")) a.version = true
+    else if (is("-c", "--continue")) a.cont = true
+    else if (is("-m", "--model")) a.model = val("--model")
+    else if (is("-p", "--print")) a.print = val("-p") ?? ""
+    else if (is("--permission-mode")) {
+      const m = val("--permission-mode")
+      const hit = MODES.find((k) => k.toLowerCase() === m?.toLowerCase())
+      if (m !== undefined && !hit) a.error = `--permission-mode must be one of ${MODES.join(", ")} (yolo needs --dangerously-skip-permissions)`
+      a.permissionMode = hit
+    } else if (x === "--dangerously-skip-permissions") a.yolo = true
+    else if (is("--max-steps")) {
+      const v = val("--max-steps")
+      const n = Number(v)
+      if (v !== undefined && (!Number.isInteger(n) || n < 1)) a.error = "--max-steps must be a positive integer"
+      a.maxSteps = n
+    } else if (x === "--no-tools") a.noTools = true
     else a.error = `unknown option: ${x}`
     if (a.error) break
   }

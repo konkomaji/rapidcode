@@ -1,80 +1,23 @@
 import fs from "node:fs"
 import path from "node:path"
 import { spawn } from "node:child_process"
-import { trunc } from "../tui/ui.js"
-
-function fn(name: string, description: string, properties: Record<string, unknown>, required: string[]) {
-  return { type: "function", function: { name, description, parameters: { type: "object", properties, required } } }
-}
-
-export const TOOLS = [
-  fn(
-    "read_file",
-    "Read a text file. Returns numbered lines. Use offset (1-based line) and limit for large files.",
-    { path: { type: "string" }, offset: { type: "integer" }, limit: { type: "integer" } },
-    ["path"],
-  ),
-  fn(
-    "write_file",
-    "Create or overwrite a file with the given content. Parent folders are created.",
-    { path: { type: "string" }, content: { type: "string" } },
-    ["path", "content"],
-  ),
-  fn(
-    "edit_file",
-    "Replace old_string with new_string in a file. old_string must match exactly once unless replace_all is true.",
-    {
-      path: { type: "string" },
-      old_string: { type: "string" },
-      new_string: { type: "string" },
-      replace_all: { type: "boolean" },
-    },
-    ["path", "old_string", "new_string"],
-  ),
-  fn(
-    "list_files",
-    "List files under a folder, skipping node_modules and .git. Optional glob such as src/**/*.ts.",
-    { path: { type: "string" }, pattern: { type: "string" } },
-    [],
-  ),
-  fn(
-    "grep",
-    "Search file contents with a regular expression. Returns file:line:text.",
-    { pattern: { type: "string" }, path: { type: "string" }, ignore_case: { type: "boolean" } },
-    ["pattern"],
-  ),
-  fn("bash", "Run a shell command in the current folder and return its output. 120 second timeout.", { command: { type: "string" } }, [
-    "command",
-  ]),
-]
-
-export type ToolArgs = Record<string, any>
+import { clip, errorResult, type TodoItem, type Tool, type ToolResult } from "./registry.js"
+import { lineDiff } from "./diff.js"
 
 const SKIP = new Set(["node_modules", ".git", "dist", ".next", "__pycache__", ".venv", "rapidcode-output"])
-const MAX_OUT = 30000
-
-export const needsApproval = (name: string) => ["write_file", "edit_file", "bash"].includes(name)
-
-export function describeCall(name: string, a: ToolArgs): { summary: string; detail?: string } {
-  switch (name) {
-    case "bash":
-      return { summary: `bash: ${trunc(String(a.command ?? ""), 120)}` }
-    case "write_file":
-      return { summary: `write ${a.path}`, detail: trunc(String(a.content ?? ""), 300) }
-    case "edit_file":
-      return {
-        summary: `edit ${a.path}`,
-        detail: `- ${trunc(String(a.old_string ?? ""), 150)}\n+ ${trunc(String(a.new_string ?? ""), 150)}`,
-      }
-    default: {
-      const first = Object.values(a)[0]
-      return { summary: `${name}(${trunc(String(first ?? ""), 80)})` }
-    }
-  }
+const str = (v: unknown) => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v))
+const one = (s: string, n: number) => {
+  const x = s.replace(/\s+/g, " ").trim()
+  return x.length > n ? x.slice(0, n - 1) + "…" : x
 }
 
-function clip(s: string): string {
-  return s.length > MAX_OUT ? s.slice(0, MAX_OUT) + `\n[truncated, ${s.length - MAX_OUT} more characters]` : s
+export function resolveIn(cwd: string, p: unknown): string {
+  return path.resolve(cwd, str(p) || ".")
+}
+
+function rel(cwd: string, abs: string): string {
+  const r = path.relative(cwd, abs)
+  return (r || ".").split(path.sep).join("/")
 }
 
 function* walk(dir: string, root: string): Generator<string> {
@@ -84,6 +27,7 @@ function* walk(dir: string, root: string): Generator<string> {
   } catch {
     return
   }
+  entries.sort((a, b) => a.name.localeCompare(b.name))
   for (const e of entries) {
     if (SKIP.has(e.name)) continue
     const full = path.join(dir, e.name)
@@ -92,128 +36,293 @@ function* walk(dir: string, root: string): Generator<string> {
   }
 }
 
-function globToRegex(g: string): RegExp {
+export function globToRegex(g: string, ignoreCase = false): RegExp {
   let r = ""
   for (let i = 0; i < g.length; i++) {
     const ch = g[i]
     if (ch === "*" && g[i + 1] === "*") {
-      r += ".*"
       i++
-      if (g[i + 1] === "/") i++
+      if (g[i + 1] === "/") {
+        i++
+        r += "(?:.*/)?"
+      } else r += ".*"
     } else if (ch === "*") r += "[^/]*"
     else if (ch === "?") r += "[^/]"
     else r += ch.replace(/[.+^${}()|[\]\\]/g, "\\$&")
   }
-  return new RegExp("^" + r + "$")
+  return new RegExp("^" + r + "$", ignoreCase ? "i" : "")
 }
 
-function sh(cmd: string, signal?: AbortSignal): Promise<string> {
+/** Environment for child processes: Rapid Router keys removed so a model-run command cannot read them. */
+export function childEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {}
+  for (const [k, v] of Object.entries(env)) {
+    if (/^RAPIDROUTER_(API|MANAGEMENT)_KEY$/i.test(k)) continue
+    if (typeof v === "string" && /sk-rr-/.test(v)) continue
+    out[k] = v
+  }
+  return out
+}
+
+function killTree(pid: number | undefined): void {
+  if (!pid) return
+  try {
+    if (process.platform === "win32") spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" }).unref()
+    else process.kill(-pid, "SIGKILL")
+  } catch {
+    /* already gone */
+  }
+}
+
+export function runShell(cmd: string, opts: { cwd: string; signal?: AbortSignal; timeoutMs: number }): Promise<{ out: string; code: number | null; timedOut: boolean; aborted: boolean }> {
   return new Promise((resolve) => {
     const win = process.platform === "win32"
     const child = win
-      ? spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", cmd])
-      : spawn("/bin/sh", ["-c", cmd])
+      ? spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", cmd], { cwd: opts.cwd, env: childEnv(), windowsHide: true })
+      : spawn("/bin/sh", ["-c", cmd], { cwd: opts.cwd, env: childEnv(), detached: true })
     let out = ""
+    let timedOut = false
+    let aborted = false
     const add = (d: Buffer) => {
-      if (out.length < 80000) out += d.toString()
+      if (out.length < 200_000) out += d.toString()
     }
-    child.stdout.on("data", add)
-    child.stderr.on("data", add)
-    child.stdin.end()
+    child.stdout?.on("data", add)
+    child.stderr?.on("data", add)
+    child.stdin?.end()
     const timer = setTimeout(() => {
-      child.kill()
-      out += "\n[timed out after 120s]"
-    }, 120000)
-    signal?.addEventListener("abort", () => child.kill())
-    child.on("error", (e) => {
+      timedOut = true
+      killTree(child.pid)
+    }, opts.timeoutMs)
+    const onAbort = () => {
+      aborted = true
+      killTree(child.pid)
+    }
+    if (opts.signal?.aborted) onAbort()
+    opts.signal?.addEventListener("abort", onAbort, { once: true })
+    const done = (code: number | null, extra = "") => {
       clearTimeout(timer)
-      resolve("Error: " + e.message)
-    })
-    child.on("close", (code) => {
-      clearTimeout(timer)
-      resolve(clip(out) + (code ? `\n[exit code ${code}]` : ""))
-    })
+      opts.signal?.removeEventListener("abort", onAbort)
+      resolve({ out: out + extra, code, timedOut, aborted })
+    }
+    child.on("error", (e) => done(null, `\n${e.message}`))
+    child.on("close", (code) => done(code))
   })
 }
 
-export async function runTool(name: string, a: ToolArgs, signal?: AbortSignal): Promise<string> {
-  try {
-    switch (name) {
-      case "read_file": {
-        const text = fs.readFileSync(path.resolve(a.path), "utf8")
-        const lines = text.split("\n")
-        const off = Math.max(0, (a.offset ?? 1) - 1)
-        const lim = a.limit ?? 2000
-        const body = lines
-          .slice(off, off + lim)
-          .map((l, i) => `${String(off + i + 1).padStart(6)}\t${l}`)
-          .join("\n")
-        return clip(body || "(empty file)")
-      }
-      case "write_file": {
-        const p = path.resolve(a.path)
-        fs.mkdirSync(path.dirname(p), { recursive: true })
-        fs.writeFileSync(p, String(a.content ?? ""))
-        return `Wrote ${Buffer.byteLength(String(a.content ?? ""))} bytes to ${a.path}`
-      }
-      case "edit_file": {
-        const p = path.resolve(a.path)
-        const text = fs.readFileSync(p, "utf8")
-        const oldS = String(a.old_string)
-        if (!oldS) return "Error: old_string is empty"
-        const n = text.split(oldS).length - 1
-        if (n === 0) return "Error: old_string not found in file"
-        if (n > 1 && !a.replace_all) return `Error: old_string matches ${n} times; add context or set replace_all`
-        fs.writeFileSync(p, text.split(oldS).join(String(a.new_string)))
-        return `Edited ${a.path} (${n} replacement${n > 1 ? "s" : ""})`
-      }
-      case "list_files": {
-        const root = path.resolve(a.path || ".")
-        const re = a.pattern ? globToRegex(String(a.pattern)) : null
-        const out: string[] = []
-        for (const f of walk(root, root)) {
-          if (re && !re.test(f)) continue
-          out.push(f)
-          if (out.length >= 500) {
-            out.push("[stopped at 500 files]")
-            break
-          }
-        }
-        return out.join("\n") || "(no files)"
-      }
-      case "grep": {
-        const re = new RegExp(String(a.pattern), a.ignore_case ? "i" : "")
-        const root = path.resolve(a.path || ".")
-        const single = fs.existsSync(root) && fs.statSync(root).isFile()
-        const files = single ? [path.basename(root)] : [...walk(root, root)]
-        const base = single ? path.dirname(root) : root
-        const out: string[] = []
-        for (const f of files) {
-          const full = path.join(base, f)
-          let buf: Buffer
-          try {
-            if (fs.statSync(full).size > 1_000_000) continue
-            buf = fs.readFileSync(full)
-          } catch {
-            continue
-          }
-          if (buf.subarray(0, 1000).includes(0)) continue
-          const lines = buf.toString("utf8").split("\n")
-          for (let i = 0; i < lines.length; i++) {
-            if (re.test(lines[i])) {
-              out.push(`${f}:${i + 1}:${lines[i].slice(0, 300)}`)
-              if (out.length >= 200) return out.join("\n") + "\n[stopped at 200 matches]"
-            }
-          }
-        }
-        return out.join("\n") || "(no matches)"
-      }
-      case "bash":
-        return await sh(String(a.command), signal)
-      default:
-        return `Error: unknown tool ${name}`
-    }
-  } catch (e) {
-    return "Error: " + (e instanceof Error ? e.message : String(e))
+const readFile: Tool = {
+  name: "read_file",
+  risk: "read",
+  description: "Read a text file. Returns numbered lines. Use offset (1-based line) and limit to page through large files.",
+  schema: {
+    type: "object",
+    properties: { path: { type: "string" }, offset: { type: "integer" }, limit: { type: "integer" } },
+    required: ["path"],
+  },
+  paths: (a, cwd) => [resolveIn(cwd, a.path)],
+  describe: (a) => ({ summary: `read ${str(a.path)}` }),
+  async run(a, ctx) {
+    const p = resolveIn(ctx.cwd, a.path)
+    const buf = fs.readFileSync(p)
+    if (buf.subarray(0, 8000).includes(0)) return errorResult(`${str(a.path)} looks like a binary file`)
+    const lines = buf.toString("utf8").split("\n")
+    if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop()
+    const off = Math.max(0, Number(a.offset ?? 1) - 1)
+    const lim = Math.max(1, Number(a.limit ?? 2000))
+    const slice = lines.slice(off, off + lim)
+    let body = slice.map((l, i) => `${String(off + i + 1).padStart(6)}\t${l.replace(/\r$/, "")}`).join("\n")
+    if (!lines.length || (lines.length === 1 && lines[0] === "")) body = "(empty file)"
+    if (off + lim < lines.length) body += `\n[showing lines ${off + 1}-${off + slice.length} of ${lines.length}; use offset to read more]`
+    return { content: clip(body), display: `${slice.length} lines` }
+  },
+}
+
+const writeFile: Tool = {
+  name: "write_file",
+  risk: "write",
+  description: "Create or overwrite a file with the given content. Parent folders are created. Prefer edit_file for changes to existing files.",
+  schema: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] },
+  paths: (a, cwd) => [resolveIn(cwd, a.path)],
+  describe(a, cwd) {
+    const p = resolveIn(cwd, a.path)
+    const old = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : undefined
+    return { summary: `${old === undefined ? "create" : "overwrite"} ${str(a.path)}`, detail: lineDiff(old ?? "", str(a.content)) }
+  },
+  async run(a, ctx) {
+    const p = resolveIn(ctx.cwd, a.path)
+    fs.mkdirSync(path.dirname(p), { recursive: true })
+    const content = str(a.content)
+    fs.writeFileSync(p, content)
+    return { content: `Wrote ${Buffer.byteLength(content)} bytes to ${rel(ctx.cwd, p)}`, display: `${content.split("\n").length} lines written` }
+  },
+}
+
+/** Find old in text; on a CRLF file, also try old with CRLF line ends. */
+function locate(text: string, oldS: string, newS: string): { oldS: string; newS: string; n: number } {
+  let n = text.split(oldS).length - 1
+  if (n === 0 && text.includes("\r\n") && oldS.includes("\n") && !oldS.includes("\r\n")) {
+    const o = oldS.replace(/\n/g, "\r\n")
+    const k = text.split(o).length - 1
+    if (k > 0) return { oldS: o, newS: newS.replace(/\r?\n/g, "\r\n"), n: k }
   }
+  return { oldS, newS, n }
+}
+
+const editFile: Tool = {
+  name: "edit_file",
+  risk: "write",
+  description: "Replace old_string with new_string in a file. old_string must match exactly once unless replace_all is true. Include enough surrounding lines to make it unique.",
+  schema: {
+    type: "object",
+    properties: { path: { type: "string" }, old_string: { type: "string" }, new_string: { type: "string" }, replace_all: { type: "boolean" } },
+    required: ["path", "old_string", "new_string"],
+  },
+  paths: (a, cwd) => [resolveIn(cwd, a.path)],
+  describe(a, cwd) {
+    const p = resolveIn(cwd, a.path)
+    try {
+      const text = fs.readFileSync(p, "utf8")
+      const l = locate(text, str(a.old_string), str(a.new_string))
+      if (l.n > 0) {
+        const after = a.replace_all ? text.split(l.oldS).join(l.newS) : text.replace(l.oldS, () => l.newS)
+        return { summary: `edit ${str(a.path)}`, detail: lineDiff(text, after) }
+      }
+    } catch {
+      /* the run reports the problem */
+    }
+    return { summary: `edit ${str(a.path)}`, detail: lineDiff(str(a.old_string), str(a.new_string)) }
+  },
+  async run(a, ctx) {
+    const p = resolveIn(ctx.cwd, a.path)
+    const text = fs.readFileSync(p, "utf8")
+    if (!str(a.old_string)) return errorResult("old_string is empty; use write_file to create a file")
+    const l = locate(text, str(a.old_string), str(a.new_string))
+    if (l.n === 0) return errorResult(`old_string not found in ${str(a.path)}. Read the file again and copy the text exactly.`)
+    if (l.n > 1 && a.replace_all !== true) return errorResult(`old_string matches ${l.n} times in ${str(a.path)}; add surrounding lines to make it unique, or set replace_all`)
+    const after = a.replace_all === true ? text.split(l.oldS).join(l.newS) : text.replace(l.oldS, () => l.newS)
+    fs.writeFileSync(p, after)
+    return { content: `Edited ${rel(ctx.cwd, p)} (${l.n} replacement${l.n > 1 ? "s" : ""})`, display: `${l.n} replacement${l.n > 1 ? "s" : ""}` }
+  },
+}
+
+const listFiles: Tool = {
+  name: "list_files",
+  risk: "read",
+  description: "List files under a folder (default: the working folder), skipping node_modules, .git and build output. Optional glob such as src/**/*.ts.",
+  schema: { type: "object", properties: { path: { type: "string" }, pattern: { type: "string" } } },
+  paths: (a, cwd) => [resolveIn(cwd, a.path)],
+  describe: (a) => ({ summary: `list ${str(a.path) || "."}${a.pattern ? ` ${str(a.pattern)}` : ""}` }),
+  async run(a, ctx) {
+    const root = resolveIn(ctx.cwd, a.path)
+    const re = a.pattern ? globToRegex(str(a.pattern), process.platform === "win32") : null
+    const out: string[] = []
+    for (const f of walk(root, root)) {
+      if (re && !re.test(f)) continue
+      out.push(f)
+      if (out.length >= 500) {
+        out.push("[stopped at 500 files; narrow the path or pattern]")
+        break
+      }
+    }
+    return { content: out.join("\n") || "(no files)", display: `${Math.min(out.length, 500)} files` }
+  },
+}
+
+const grep: Tool = {
+  name: "grep",
+  risk: "read",
+  description: "Search file contents with a regular expression. Returns file:line:text. Binary files and files over 1 MB are skipped.",
+  schema: { type: "object", properties: { pattern: { type: "string" }, path: { type: "string" }, ignore_case: { type: "boolean" } }, required: ["pattern"] },
+  paths: (a, cwd) => [resolveIn(cwd, a.path)],
+  describe: (a) => ({ summary: `grep ${one(str(a.pattern), 60)}${a.path ? ` in ${str(a.path)}` : ""}` }),
+  async run(a, ctx) {
+    let re: RegExp
+    try {
+      re = new RegExp(str(a.pattern), a.ignore_case ? "i" : "")
+    } catch (e) {
+      return errorResult(`invalid regular expression: ${(e as Error).message}`)
+    }
+    const root = resolveIn(ctx.cwd, a.path)
+    const single = fs.existsSync(root) && fs.statSync(root).isFile()
+    const files = single ? [path.basename(root)] : [...walk(root, root)]
+    const base = single ? path.dirname(root) : root
+    const out: string[] = []
+    for (const f of files) {
+      if (ctx.signal.aborted) break
+      const full = path.join(base, f)
+      let buf: Buffer
+      try {
+        if (fs.statSync(full).size > 1_000_000) continue
+        buf = fs.readFileSync(full)
+      } catch {
+        continue
+      }
+      if (buf.subarray(0, 8000).includes(0)) continue
+      const lines = buf.toString("utf8").split("\n")
+      for (let i = 0; i < lines.length; i++) {
+        if (re.test(lines[i])) {
+          out.push(`${f}:${i + 1}:${lines[i].replace(/\r$/, "").slice(0, 300)}`)
+          if (out.length >= 200) return { content: out.join("\n") + "\n[stopped at 200 matches; narrow the search]", display: "200+ matches" }
+        }
+      }
+    }
+    return { content: out.join("\n") || "(no matches)", display: `${out.length} matches` }
+  },
+}
+
+export function bashTool(timeoutMs = 120_000): Tool {
+  return {
+    name: "bash",
+    risk: "exec",
+    description: `Run a shell command in the working folder and return its output (${process.platform === "win32" ? "PowerShell" : "/bin/sh"}). Timeout ${Math.round(timeoutMs / 1000)} s. No interactive input.`,
+    schema: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },
+    describe: (a) => ({ summary: `run: ${one(str(a.command), 160)}` }),
+    async run(a, ctx): Promise<ToolResult> {
+      const r = await runShell(str(a.command), { cwd: ctx.cwd, signal: ctx.signal, timeoutMs })
+      let content = clip(r.out.trimEnd() || "(no output)")
+      if (r.timedOut) content += `\n[killed after ${Math.round(timeoutMs / 1000)} s timeout]`
+      if (r.aborted) content += "\n[cancelled by user]"
+      if (r.code) content += `\n[exit code ${r.code}]`
+      return { content, isError: Boolean(r.code) || r.timedOut, display: r.timedOut ? "timed out" : `exit ${r.code ?? "?"}` }
+    },
+  }
+}
+
+const todo: Tool = {
+  name: "todo",
+  risk: "read",
+  description: "Maintain a short visible task list for multi-step work. Send the whole list each time; mark one item in_progress at a time.",
+  schema: {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        items: { type: "object", properties: { text: { type: "string" }, status: { type: "string", enum: ["pending", "in_progress", "done"] } }, required: ["text", "status"] },
+      },
+    },
+    required: ["items"],
+  },
+  describe: () => ({ summary: "update task list" }),
+  async run(a, ctx) {
+    const items = (a.items as TodoItem[]) ?? []
+    ctx.showTodos?.(items)
+    const done = items.filter((i) => i.status === "done").length
+    return { content: `Task list updated: ${items.length} items, ${done} done.`, display: `${done}/${items.length} done` }
+  },
+}
+
+const askUser: Tool = {
+  name: "ask_user",
+  risk: "read",
+  description: "Ask the user a short question when you need a decision or missing information. Do not guess when the answer changes what you do.",
+  schema: { type: "object", properties: { question: { type: "string" } }, required: ["question"] },
+  describe: (a) => ({ summary: `ask: ${one(str(a.question), 100)}` }),
+  async run(a, ctx) {
+    if (!ctx.ask) return errorResult("no user is available to answer in this mode; proceed with a stated assumption")
+    const ans = await ctx.ask(str(a.question))
+    return { content: ans?.trim() ? ans.trim() : "(the user gave no answer)" }
+  },
+}
+
+export function builtinTools(opts: { bashTimeoutMs?: number } = {}): Tool[] {
+  return [readFile, listFiles, grep, writeFile, editFile, bashTool(opts.bashTimeoutMs), todo, askUser]
 }
