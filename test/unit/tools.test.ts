@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { builtinTools, childEnv, globToRegex } from "../../src/tools/builtin.js"
+import { bashTool, builtinTools, childEnv, globToRegex } from "../../src/tools/builtin.js"
 import { parseToolArgs, validate, clip, toolDefinitions, type Tool } from "../../src/tools/registry.js"
 import { lineDiff } from "../../src/tools/diff.js"
 import { decide, splitCommand, suggestRule, isSensitive, realpathLoose, type GateContext, type Mode } from "../../src/permissions/permissions.js"
@@ -74,9 +74,11 @@ test("grep skips binary files and reports bad regex; list_files honours globs an
 
 test("bash: output, exit code, timeout kills the process, keys stripped from env", async () => {
   const d = tmp()
-  const echo = await T.bash.run({ command: "echo hello" }, ctx(d))
+  // a cold PowerShell start on CI runners can take over 3 s, so only the timeout check uses the short limit
+  const roomy = bashTool(60_000)
+  const echo = await roomy.run({ command: "echo hello" }, ctx(d))
   assert.match(echo.content, /hello/)
-  const fail = await T.bash.run({ command: "exit 3" }, ctx(d))
+  const fail = await roomy.run({ command: "exit 3" }, ctx(d))
   assert.match(fail.content, /exit code 3/)
   const slow = await T.bash.run({ command: process.platform === "win32" ? "Start-Sleep -Seconds 30" : "sleep 30" }, ctx(d))
   assert.match(slow.content, /killed after 3 s timeout/)
