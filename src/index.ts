@@ -7,6 +7,9 @@ const HELP = `rapidcode ${VERSION}  unofficial open-source terminal companion fo
 
 Usage:
   rapidcode [options]           interactive session
+  rapidcode keys <command>      manage runtime keys (management key)
+  rapidcode analytics [opts]    account usage breakdowns (management key)
+  rapidcode request <id>        cost and tokens of one request
   rapidcode -p "<prompt>"       one-shot headless run          (milestone M7)
 
 Options:
@@ -24,6 +27,7 @@ Options:
 
 Environment:
   RAPIDROUTER_API_KEY   runtime key (sk-rr-v1-...)
+  RAPIDROUTER_MANAGEMENT_KEY   management key (sk-rr-mgmt-...) for keys and analytics
   RAPIDCODE_MODEL       start-up model
   RAPIDCODE_HOME        state directory (default ~/.rapidcode)
   RAPIDCODE_BASE_URL    API base (https only, or localhost)
@@ -34,7 +38,53 @@ In the session, /help lists commands. Switching model keeps the conversation.
 Exit codes: 0 ok, 1 runtime error, 2 usage error, 4 the session ended at a spend cap.
 `
 
+const SUBCOMMANDS = ["keys", "analytics", "request"]
+
+/** keys, analytics, request: one-shot account commands, no session. */
+async function subcommand(name: string, argv: string[]): Promise<number> {
+  const { resolveBase, loadConfig, resolveKey, resolveManagementKey } = await import("./core/config.js")
+  const { Client } = await import("./core/api.js")
+  const k = await import("./commands/keys.js")
+  const io: import("./commands/keys.js").CliIO = {
+    out: (s = "") => process.stdout.write(s + "\n"),
+    err: (s) => process.stderr.write(s + "\n"),
+    confirm: async (q) => {
+      if (!process.stdin.isTTY) return null
+      const rl = (await import("node:readline")).createInterface({ input: process.stdin, output: process.stderr })
+      const a = await new Promise<string>((r) => rl.question(q, r))
+      rl.close()
+      return /^y(es)?$/i.test(a.trim())
+    },
+  }
+  try {
+    const base = resolveBase()
+    const cfg = loadConfig()
+    if (name === "request") {
+      const id = argv.find((a) => !a.startsWith("-"))
+      if (!id || argv.includes("--help") || argv.includes("-h")) {
+        io.out("rapidcode request <id>   cost and tokens of one request (the x-request-id shown with errors, or a log id)")
+        return id ? 0 : 2
+      }
+      const key = resolveKey(cfg)
+      if (!key) throw new k.UsageError("No API key. Set RAPIDROUTER_API_KEY (a runtime key, sk-rr-v1-...).")
+      for (const l of await k.requestLines(new Client(key, { base }), id)) io.out(l)
+      return 0
+    }
+    const help = argv.length === 0 ? name === "keys" : argv[0] === "help" || argv.includes("--help") || argv.includes("-h")
+    if (help) return io.out(name === "keys" ? k.KEYS_HELP : k.ANALYTICS_HELP), 0
+    const mk = resolveManagementKey(cfg)
+    if (!mk.key) throw new k.UsageError(mk.error!)
+    const cl = new Client(mk.key, { base })
+    return name === "keys" ? await k.keysCommand(cl, argv, io) : await k.analyticsCommand(cl, argv, io)
+  } catch (e) {
+    io.err(k.cliError(e, name !== "request"))
+    return e instanceof k.UsageError || /must use https|not a valid URL/.test((e as Error)?.message ?? "") ? 2 : 1
+  }
+}
+
 async function main(): Promise<number> {
+  const argv0 = process.argv[2]
+  if (argv0 && SUBCOMMANDS.includes(argv0)) return subcommand(argv0, process.argv.slice(3))
   const args = parseArgs(process.argv.slice(2))
   if (args.error) {
     process.stderr.write(`${args.error}\n\n${HELP}`)

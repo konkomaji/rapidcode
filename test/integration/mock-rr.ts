@@ -16,6 +16,8 @@ export interface Mock {
   chatRequests(): SeenRequest[]
   /** Balances GET /credits returns in turn; the last one repeats. */
   credits: number[]
+  /** Runtime keys known to the provisioning routes. */
+  keys: any[]
   close(): Promise<void>
 }
 
@@ -55,6 +57,43 @@ export async function startMock(): Promise<Mock> {
   const requests: SeenRequest[] = []
   const perModel = new Map<string, number>()
   const credits: number[] = []
+  const keys: any[] = []
+  let keySeq = 0
+  const MGMT = "Bearer sk-rr-mgmt-test"
+
+  /** Provisioning, analytics (management key) and /generation (runtime key). */
+  function account(path: string, body: any, req: http.IncomingMessage, res: http.ServerResponse): boolean {
+    const auth = req.headers.authorization ?? ""
+    const u = new URL(path, "http://x")
+    if (u.pathname === "/generation") {
+      const id = u.searchParams.get("id")
+      if (id !== "req_known") json(res, 404, { ok: false, error: { code: "not_found", message: "No generation with that id" } })
+      else json(res, 200, { ok: true, data: { id, model: "mock/a", provider_name: "mockprov", created_at: "2026-12-02T10:00:00Z", total_cost: 0.00123, tokens_prompt: 1200, tokens_completion: 80, native_tokens_cached: 1000, latency: 812, status: 200 } })
+      return true
+    }
+    const isMgmt = u.pathname.startsWith("/provisioning/") || u.pathname.startsWith("/analytics/")
+    if (!isMgmt) return false
+    if (auth !== MGMT) return json(res, 401, { ok: false, error: { code: "unauthorized", message: "Missing or invalid management key" } }), true
+    if (u.pathname === "/analytics/meta") return json(res, 200, { ok: true, data: { metrics: [{ id: "spend" }, { id: "requests" }], dimensions: [{ id: "model" }], rollups: ["none", "day"] } }), true
+    if (u.pathname === "/analytics/query") {
+      return json(res, 200, { ok: true, data: { metric: body?.metric ?? "spend", group: body?.group ?? "model", subgroup: null, rollup: "none", label: "Spend", total: 1.5, groups: ["mock/a", "mock/b"], rows: [{ t: null, group: "mock/a", value: 1.25, requests: 40 }, { t: null, group: "mock/b", value: 0.25, requests: 9 }], echo: body } }), true
+    }
+    if (u.pathname === "/provisioning/keys") {
+      if (req.method === "GET") return json(res, 200, { ok: true, data: keys }), true
+      if (!body?.name) return json(res, 400, { ok: false, error: { code: "bad_request", message: "name is required" } }), true
+      const id = `key_${++keySeq}`
+      const k = { id, prefix: `sk-rr-v1-${id}`, spend_usd: "0", limit_spent_usd: 0, limit_remaining_usd: body.limit_usd ?? null, disabled: false, created_at: "2026-12-02T10:00:00Z", last_used_at: null, ...body }
+      keys.push(k)
+      return json(res, 200, { ok: true, data: { ...k, secret: `sk-rr-v1-secret-${id}` } }), true
+    }
+    const m = u.pathname.match(/^\/provisioning\/keys\/([^/]+)$/)
+    const k = m && keys.find((x) => x.id === decodeURIComponent(m[1]))
+    if (!k) return json(res, 404, { ok: false, error: { code: "not_found", message: "Key not found" } }), true
+    if (req.method === "GET") return json(res, 200, { ok: true, data: k }), true
+    if (req.method === "PATCH") return Object.assign(k, body), json(res, 200, { ok: true, data: k }), true
+    if (req.method === "DELETE") return keys.splice(keys.indexOf(k), 1), json(res, 200, { ok: true, data: { id: k.id } }), true
+    return false
+  }
   const server = http.createServer((req, res) => {
     let raw = ""
     req.on("data", (d) => (raw += d))
@@ -79,6 +118,7 @@ export async function startMock(): Promise<Mock> {
   function route(path: string, body: any, req: http.IncomingMessage, res: http.ServerResponse) {
     if (path === "/models") return json(res, 200, MOCK_MODELS)
     if (path === "/media/models") return json(res, 200, MOCK_MEDIA)
+    if (account(path, body, req, res)) return
     if (path === "/credits") {
       if (!credits.length) return json(res, 503, { ok: false, error: { code: "unavailable", message: "no balance scripted" } })
       const b = credits.length > 1 ? credits.shift()! : credits[0]
@@ -169,6 +209,7 @@ export async function startMock(): Promise<Mock> {
     url: `http://127.0.0.1:${port}/api/v1`,
     requests,
     credits,
+    keys,
     chatRequests: () => requests.filter((r) => r.path === "/chat/completions"),
     close: () =>
       new Promise<void>((r) => {

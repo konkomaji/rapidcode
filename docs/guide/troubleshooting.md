@@ -38,6 +38,16 @@
 
 Quote the request id in brackets at the end of an error when you report a problem.
 
+## Keys and analytics commands
+
+| Message | Cause | Fix |
+| --- | --- | --- |
+| `No management key` | `RAPIDROUTER_MANAGEMENT_KEY` is not set | create one in the dashboard and set it ([Keys](account.md)) |
+| `must be a management key` | a runtime key `sk-rr-v1-...` was given | use the `sk-rr-mgmt-...` key |
+| `401 ... keys and analytics need a management key` | the management key is wrong or revoked | check it in the dashboard |
+| `refusing to revoke without a terminal; add --yes` | `delete` or `rotate` in a script | add `--yes` if you mean it |
+| `the new key works, but revoking the old key ... failed` | `rotate` created the new key, the revoke failed | run the printed `rapidcode keys delete <id>` |
+
 ## The agent keeps asking for approval
 
 That is the `default` mode. Options: `/permissions acceptEdits` for edits; an `allow` rule such as `bash(npm test)` for commands you run often; answer `a` (always) at the prompt. See [Tools and permissions](tools-and-permissions.md).

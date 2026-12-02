@@ -11,6 +11,7 @@ Keys are read only from the environment or the user config, never from project f
 | Variable | Meaning |
 | --- | --- |
 | `RAPIDROUTER_API_KEY` | runtime key (`sk-rr-v1-...`) |
+| `RAPIDROUTER_MANAGEMENT_KEY` | management key (`sk-rr-mgmt-...`) for `rapidcode keys` and `rapidcode analytics` |
 | `RAPIDCODE_MODEL` | start-up model |
 | `RAPIDCODE_HOME` | state folder, default `~/.rapidcode` |
 | `RAPIDCODE_BASE_URL` | API base, default `https://rapidrouter.ai/api/v1`. Must be https; plain http only for `localhost` / `127.0.0.1` |
@@ -40,6 +41,7 @@ Written with mode 0600. All keys are optional; unknown keys are kept when RapidC
 | Key | Meaning | Written by RapidCode |
 | --- | --- | --- |
 | `apiKey` | key used when `RAPIDROUTER_API_KEY` is not set | when you say yes at the first-run prompt |
+| `managementKey` | management key used when `RAPIDROUTER_MANAGEMENT_KEY` is not set ([Keys](account.md)) | no |
 | `model` | last chat model | on every chat-model switch |
 | `defaults.<kind>` | last model per media kind | on every media-model switch |
 | `permissionMode` | `default`, `acceptEdits` or `plan` | no |

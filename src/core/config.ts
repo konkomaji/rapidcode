@@ -81,6 +81,14 @@ export function resolveKey(cfg: Config, env: NodeJS.ProcessEnv = process.env): s
   return k || undefined
 }
 
+/** Management key for keys and analytics: env, then config. Never a runtime key. */
+export function resolveManagementKey(cfg: Config, env: NodeJS.ProcessEnv = process.env): { key?: string; error?: string } {
+  const k = env.RAPIDROUTER_MANAGEMENT_KEY?.trim() || (typeof cfg.managementKey === "string" ? cfg.managementKey.trim() : "")
+  if (!k) return { error: "No management key. Create one in the dashboard and set RAPIDROUTER_MANAGEMENT_KEY (sk-rr-mgmt-...)." }
+  if (!k.startsWith("sk-rr-mgmt-")) return { error: "RAPIDROUTER_MANAGEMENT_KEY must be a management key (sk-rr-mgmt-...); runtime keys cannot manage keys." }
+  return { key: k }
+}
+
 /** Project settings may pick a model; keys, base URLs and permissions are ignored here (threat model T2). */
 export interface ProjectSettings {
   model?: string

@@ -25,11 +25,11 @@ Credential tiers (from Rapid Router's OpenAPI security schemes):
 | Balance and ledger | A | `balance` | seeded, M3 |
 | Usage summary, request logs, CSV export | A | `usage`, `logs`, `export` | seeded, M3 |
 | This key's limit and spend | A | `key` | seeded, M3 |
-| Per-request detail (`/generation`) | A | `rapidcode request <id>` | M3 |
-| Create, list, limit, disable, delete, rotate runtime keys | B | `keys ...` | M3 |
-| Analytics queries | B | `analytics ...` | M3 |
+| Per-request detail (`/generation`) | A | `rapidcode request <id>`, `/request` | done (M3) |
+| Create, list, limit, disable, delete, rotate runtime keys | B | `keys ...` | done (M3) |
+| Analytics queries | B | `analytics ...` | done (M3) |
 | OAuth "sign in with Rapid Router" for apps | none | `rapidcode login --app` | M6 |
-| Top up credits (UPI or card, GST invoice) | D | `topup [--wait]` | M3: opens browser, polls balance |
+| Top up credits (UPI or card, GST invoice) | D | `topup [--wait]` | done (M3): opens browser, polls balance |
 | Account budget (daily, weekly, monthly) | C | `budget` | M8, fallback deep link |
 | Spend alerts, anomaly alerts | C | `alerts` | M8, fallback deep link |
 | Release radar | C | `radar` | M8, fallback deep link |

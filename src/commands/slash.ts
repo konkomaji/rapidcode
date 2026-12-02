@@ -299,6 +299,19 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    name: "request",
+    aliases: ["req"],
+    usage: "/request <id>",
+    summary: "cost and tokens of one request (id from an error line or /logs)",
+    async run(h, args) {
+      const id = args.trim()
+      if (!id) return h.print("usage: /request <id>  (the request id shown at the end of an error, or from /logs)")
+      const { requestLines } = await import("./keys.js")
+      const lines = await h.run("fetching request", (signal) => requestLines(h.client, id, signal))
+      for (const l of lines ?? []) h.print(l)
+    },
+  },
+  {
     name: "topup",
     usage: "/topup [--wait]",
     summary: "open the dashboard to add credit; --wait confirms when it lands",
