@@ -8,7 +8,8 @@ import { parseToolArgs, validate, clip, toolDefinitions, type Tool } from "../..
 import { lineDiff } from "../../src/tools/diff.js"
 import { decide, splitCommand, suggestRule, isSensitive, realpathLoose, type GateContext, type Mode } from "../../src/permissions/permissions.js"
 
-const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rc-tools-")))
+// native realpath expands Windows 8.3 short names (RUNNER~1), matching realpathLoose
+const tmp = () => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "rc-tools-")))
 const T = Object.fromEntries(builtinTools({ bashTimeoutMs: 3000 }).map((t) => [t.name, t])) as Record<string, Tool>
 const ctx = (cwd: string, signal = new AbortController().signal) => ({ cwd, signal })
 
@@ -172,7 +173,7 @@ test("a symlink pointing outside the workspace is treated as outside", (t) => {
     t.skip("cannot create symlinks here")
     return
   }
-  assert.equal(realpathLoose(path.join(root, "link", "secret.txt")), path.join(fs.realpathSync(outside), "secret.txt"))
+  assert.equal(realpathLoose(path.join(root, "link", "secret.txt")), path.join(fs.realpathSync.native(outside), "secret.txt"))
   const r = decide({ tool: "read_file", risk: "read", args: {}, paths: [path.join(root, "link", "secret.txt")] }, gc(root, "default"))
   assert.equal(r.action, "ask")
   const w = decide({ tool: "write_file", risk: "write", args: {}, paths: [path.join(root, "link", "new.txt")] }, gc(root, "acceptEdits"))

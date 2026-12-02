@@ -25,7 +25,7 @@ after(async () => {
   await mock.close()
 })
 beforeEach(() => {
-  ws = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rc-agent-")))
+  ws = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "rc-agent-")))
   process.env.RAPIDCODE_HOME = path.join(ws, ".home")
   fs.writeFileSync(path.join(ws, "a.txt"), "alpha\nbeta\n")
   mock.requests.length = 0
