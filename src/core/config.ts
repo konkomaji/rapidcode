@@ -24,6 +24,12 @@ export interface Config {
   sessionLogs?: boolean
   /** Model used to summarise old turns; falls back to the current chat model. */
   compactModel?: string
+  /** Session spend cap in USD. */
+  maxCost?: number
+  /** Per-turn spend cap in USD. */
+  maxTurnCost?: number
+  /** Warn before a turn when the balance is under this many rupees; 0 turns it off. Default 100. */
+  lowBalanceInr?: number
   [k: string]: unknown
 }
 
@@ -95,4 +101,36 @@ export function resolveStartModel(
   env: NodeJS.ProcessEnv = process.env,
 ): string {
   return opts.flag || env.RAPIDCODE_MODEL || opts.project.model || opts.cfg.model || DEFAULT_MODEL
+}
+
+export const DEFAULT_LOW_BALANCE_INR = 100
+
+const positive = (v: unknown): number | undefined => {
+  const n = typeof v === "string" ? Number(v.trim().replace(/^\$/, "")) : v
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : undefined
+}
+
+/** Spend caps. Precedence: flag, env (RAPIDCODE_MAX_COST_USD, RAPIDCODE_MAX_TURN_COST_USD), user config. Project files cannot set caps. */
+export function resolveLimits(
+  flags: { maxCost?: string; maxTurnCost?: string },
+  cfg: Config,
+  env: NodeJS.ProcessEnv = process.env,
+): { maxCost?: number; maxTurnCost?: number; error?: string } {
+  const pick = (flag: string | undefined, envName: string, cfgVal: unknown) => {
+    for (const [v, from] of [[flag, "flag"], [env[envName], envName], [cfgVal, "config"]] as const) {
+      if (v === undefined || v === "") continue
+      const n = positive(v)
+      if (n === undefined) return { error: `${from === "flag" ? "cap" : from} value ${JSON.stringify(v)} is not a positive USD amount` }
+      return { n }
+    }
+    return {}
+  }
+  const a = pick(flags.maxCost, "RAPIDCODE_MAX_COST_USD", cfg.maxCost)
+  const b = pick(flags.maxTurnCost, "RAPIDCODE_MAX_TURN_COST_USD", cfg.maxTurnCost)
+  return { maxCost: a.n, maxTurnCost: b.n, error: a.error ?? b.error }
+}
+
+export function resolveLowBalance(cfg: Config): number {
+  const v = cfg.lowBalanceInr
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : DEFAULT_LOW_BALANCE_INR
 }

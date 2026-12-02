@@ -16,6 +16,8 @@ Options:
   --dangerously-skip-permissions
                         yolo: run every tool call without asking
   --max-steps <n>       tool-loop steps per turn (default 40)
+  --max-cost <usd>      session spend cap: warn at 80%, stop at 100%
+  --max-turn-cost <usd> spend cap for one turn (a message and its tool steps)
   --no-tools            chat only, no file or shell tools
   -v, --version         print the version
   -h, --help            print this help
@@ -25,10 +27,11 @@ Environment:
   RAPIDCODE_MODEL       start-up model
   RAPIDCODE_HOME        state directory (default ~/.rapidcode)
   RAPIDCODE_BASE_URL    API base (https only, or localhost)
+  RAPIDCODE_MAX_COST_USD, RAPIDCODE_MAX_TURN_COST_USD   default caps
   NO_COLOR              disable colour
 
 In the session, /help lists commands. Switching model keeps the conversation.
-Exit codes: 0 ok, 1 runtime error, 2 usage error, 5 network or API failure.
+Exit codes: 0 ok, 1 runtime error, 2 usage error, 4 the session ended at a spend cap.
 `
 
 async function main(): Promise<number> {
@@ -50,7 +53,8 @@ async function main(): Promise<number> {
     return 2
   }
 
-  const { resolveBase, loadConfig, loadProjectSettings, resolveKey, resolveStartModel } = await import("./core/config.js")
+  const { resolveBase, loadConfig, loadProjectSettings, resolveKey, resolveStartModel, resolveLimits, resolveLowBalance } = await import("./core/config.js")
+  const { BudgetGuard, BalanceWatch, balanceInr } = await import("./core/budget.js")
   const { Client } = await import("./core/api.js")
   const { getCatalog, findExact } = await import("./core/catalog.js")
   const { Session } = await import("./session/session.js")
@@ -68,6 +72,11 @@ async function main(): Promise<number> {
   }
   const cwd = process.cwd()
   const cfg = loadConfig()
+  const limits = resolveLimits(args, cfg)
+  if (limits.error) {
+    process.stderr.write(limits.error + "\n")
+    return 2
+  }
   let key = resolveKey(cfg)
   if (!key) {
     if (!process.stdin.isTTY) {
@@ -104,8 +113,11 @@ async function main(): Promise<number> {
   }
   session ??= new Session({ model: start, cwd, store: sessionLogs ? SessionStore.create(cwd, newSessionId()) : undefined })
 
+  const client = new Client(key, { base })
+  const budget = new BudgetGuard({ maxCost: limits.maxCost, maxTurnCost: limits.maxTurnCost })
+  if (budget.active) notes.push(budget.describe().map((l) => l.trim().replace(/\s+/g, " ")).join(" · "))
   const repl = new Repl({
-    client: new Client(key, { base }),
+    client,
     session,
     catalog,
     cwd,
@@ -120,6 +132,8 @@ async function main(): Promise<number> {
     mode: args.yolo ? "yolo" : ((args.permissionMode ?? (["default", "acceptEdits", "plan"].includes(String(cfg.permissionMode)) ? cfg.permissionMode : "default")) as "default" | "acceptEdits" | "plan"),
     allowYolo: Boolean(args.yolo),
     maxSteps: args.maxSteps,
+    budget,
+    balance: new BalanceWatch(async () => balanceInr(await client.data("/credits", undefined, "GET")), resolveLowBalance(cfg)),
   })
   repl.banner()
   return repl.loop()

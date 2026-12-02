@@ -9,6 +9,7 @@ How to install, run and configure RapidCode. This guide describes what works on 
 | [Using the session](usage.md) | you want every command, flag, key and exit code |
 | [Models and memory](models-and-memory.md) | switching models, media models, compaction, resuming sessions |
 | [Tools and permissions](tools-and-permissions.md) | letting the agent read, edit and run commands safely |
+| [Spending and balance](spending.md) | setting spend caps, low-balance warning, topping up |
 | [Configuration](configuration.md) | environment variables, config files, where state is kept |
 | [Troubleshooting](troubleshooting.md) | something fails |
 
@@ -20,7 +21,7 @@ For how RapidCode is built (architecture, Rapid Router contract, security model)
 | --- | --- |
 | M1 chat, model switching, session memory | done |
 | M2 agent tools and permissions | done |
-| M3 money: budget caps, top-up wait, key management | planned |
+| M3 money: budget caps, top-up wait, key management | partly (caps, low-balance warning, `/topup --wait` done; `keys`, `analytics` planned) |
 | M4 one-shot media commands (`/image`, `/say`, ...) | planned; typing a prompt with a media model selected works now |
 | M5 efficiency: `/compare`, batch, cache controls | partly (`/context`, `/compact` done) |
 | M6 project memory, custom commands, hooks | partly (session resume done) |

@@ -1,4 +1,6 @@
 import { Client } from "../core/api.js"
+import { balanceInr } from "../core/budget.js"
+import { isAbort } from "../core/errors.js"
 import { SITE } from "../core/config.js"
 import { openUrl } from "../modalities/media.js"
 import { c, trunc } from "../tui/ui.js"
@@ -72,4 +74,52 @@ export function topup(): void {
   console.log(c.dim("Pick the top-up / billing section there: UPI or card in rupees, GST invoice per top-up."))
   console.log(c.dim("Run /balance after paying to confirm the credit landed."))
   openUrl(url)
+}
+
+/** Current balance in rupees; throws when the API does not report one. */
+export async function currentInr(cl: Client, signal?: AbortSignal): Promise<number> {
+  const inrNow = balanceInr(await cl.data("/credits", undefined, "GET", signal))
+  if (inrNow === undefined) throw new Error("the balance is not available from /credits")
+  return inrNow
+}
+
+const wait = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason)
+    const t = setTimeout(done, ms)
+    function done() {
+      signal?.removeEventListener("abort", onAbort)
+      resolve()
+    }
+    function onAbort() {
+      clearTimeout(t)
+      reject(signal!.reason)
+    }
+    signal?.addEventListener("abort", onAbort, { once: true })
+  })
+
+/**
+ * Poll GET /credits until the balance rises above `start` (a completed top-up), or the time runs out.
+ * Network errors while polling are ignored; Ctrl+C (the signal) stops waiting.
+ */
+export async function waitForCredit(
+  cl: Client,
+  start: number,
+  signal: AbortSignal,
+  opts: { intervalMs?: number; timeoutMs?: number } = {},
+): Promise<{ landed: boolean; inr: number }> {
+  const interval = opts.intervalMs ?? 5000
+  const deadline = Date.now() + (opts.timeoutMs ?? 15 * 60_000)
+  let last = start
+  while (Date.now() < deadline) {
+    await wait(interval, signal)
+    try {
+      last = await currentInr(cl, signal)
+    } catch (e) {
+      if (isAbort(e) || signal.aborted) throw e
+      continue
+    }
+    if (last > start + 0.005) return { landed: true, inr: last }
+  }
+  return { landed: false, inr: last }
 }

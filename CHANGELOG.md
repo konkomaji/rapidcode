@@ -5,6 +5,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- Spend caps (M3): `--max-cost` (session) and `--max-turn-cost` (one turn), also from `RAPIDCODE_MAX_COST_USD`, `RAPIDCODE_MAX_TURN_COST_USD` or `maxCost` / `maxTurnCost` in the config. Checked before every billable request, compaction included: one warning at 80 percent, no new request at 100 percent. A reply with no reported cost asks before spending more when a cap is set (fail closed). Without a cap, a one-time notice past $1
+- `/cap` shows and changes caps during a session; exit code 4 when the last turn ended at a cap
+- Low-balance warning before a turn (default under ₹100, `lowBalanceInr` in the config); the balance is read in the background and never delays a turn
+- `/topup --wait` opens the dashboard and confirms in the terminal when the credit lands
+- User guide page [Spending and balance](docs/guide/spending.md)
 - Agent tools (M2): `read_file`, `list_files`, `grep`, `write_file`, `edit_file`, `bash`, `todo`, `ask_user`, with JSON-schema argument checks and a 30,000-character output cap
 - Agent loop: tool calls run until the model answers; read-only calls run in parallel; step limit (`--max-steps`, default 40); stops on 3 repeated failures or 3 rounds of malformed arguments; models without tool support get no tools
 - Permission gate with modes `default`, `acceptEdits`, `plan` and `yolo` (`--permission-mode`, `--dangerously-skip-permissions`), rule files, deny-wins evaluation, compound-command splitting, symlink-safe workspace checks, and a trust prompt for project allow rules
@@ -15,8 +20,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Install from GitHub with `npm install -g github:konkomaji/rapidcode` (a `prepare` script builds on install)
 
 ### Changed
+- CI uses actions/checkout v7 and actions/setup-node v6
 - TypeScript 7 (`compilerOptions.types` now lists `node`)
 - Piped input echoes each prompt and answer, so transcripts read like a session
+
+### Fixed
+- Windows-only test failures on CI: 8.3 short temp paths in the symlink test, and a cold PowerShell start exceeding the 3 s test timeout
 
 ### Added (M1)
 - Interactive session (M1): streaming chat, prompt line with model, spend and folder, per-turn token and cost line, `\` line continuation, Ctrl+C abort, double Ctrl+C or Ctrl+D to exit, first-run key prompt with opt-in save

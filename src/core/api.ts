@@ -105,8 +105,8 @@ export class Client {
   }
 
   /** Call that returns the { ok, data } envelope's data. */
-  async data<T = any>(path: string, body?: unknown, method = "POST"): Promise<T> {
-    const j = await this.call<any>(path, body, method)
+  async data<T = any>(path: string, body?: unknown, method = "POST", signal?: AbortSignal): Promise<T> {
+    const j = await this.call<any>(path, body, method, signal)
     return (j && typeof j === "object" && "data" in j ? j.data : j) as T
   }
 

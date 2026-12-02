@@ -20,6 +20,8 @@ export class Session {
   lastChatModel: string
   ledger = new Map<string, LedgerRow>()
   compactions = 0
+  /** Requests in this process whose cost the API did not report (budget guards fail closed on these). */
+  unpriced = 0
   store?: SessionStore
 
   constructor(opts: { model: Entry; cwd: string; id?: string; store?: SessionStore; lastChatModel?: string }) {
@@ -92,6 +94,8 @@ export class Session {
   }
 
   addUsage(label: string, kind: string, usage: Usage | undefined, extraCost?: number): UsageRecord {
+    const priced = typeof usage?.cost === "number" || typeof extraCost === "number"
+    if (!priced) this.unpriced++
     const cost = typeof usage?.cost === "number" ? usage.cost : (extraCost ?? 0)
     const rec: UsageRecord = {
       inTok: usage?.prompt_tokens ?? 0,

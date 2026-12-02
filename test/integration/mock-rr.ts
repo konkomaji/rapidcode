@@ -14,6 +14,8 @@ export interface Mock {
   url: string
   requests: SeenRequest[]
   chatRequests(): SeenRequest[]
+  /** Balances GET /credits returns in turn; the last one repeats. */
+  credits: number[]
   close(): Promise<void>
 }
 
@@ -37,19 +39,22 @@ function textChunk(model: string, s: string) {
   return chunk({ id: "gen-1", model, provider: "mockprov", choices: [{ index: 0, delta: { content: s } }] })
 }
 
+// mock/nocost reports tokens but no cost, like a provider that does not price the request
 function usageChunk(model: string) {
+  const priced = model !== "mock/nocost"
   return chunk({
     id: "gen-1",
     model,
     provider: "mockprov",
     choices: [],
-    usage: { prompt_tokens: 120, completion_tokens: 8, cost: 0.001, cost_without_cache: 0.0015, prompt_tokens_details: { cached_tokens: 100 } },
+    usage: { prompt_tokens: 120, completion_tokens: 8, ...(priced ? { cost: 0.001, cost_without_cache: 0.0015 } : {}), prompt_tokens_details: { cached_tokens: 100 } },
   })
 }
 
 export async function startMock(): Promise<Mock> {
   const requests: SeenRequest[] = []
   const perModel = new Map<string, number>()
+  const credits: number[] = []
   const server = http.createServer((req, res) => {
     let raw = ""
     req.on("data", (d) => (raw += d))
@@ -74,6 +79,11 @@ export async function startMock(): Promise<Mock> {
   function route(path: string, body: any, req: http.IncomingMessage, res: http.ServerResponse) {
     if (path === "/models") return json(res, 200, MOCK_MODELS)
     if (path === "/media/models") return json(res, 200, MOCK_MEDIA)
+    if (path === "/credits") {
+      if (!credits.length) return json(res, 503, { ok: false, error: { code: "unavailable", message: "no balance scripted" } })
+      const b = credits.length > 1 ? credits.shift()! : credits[0]
+      return json(res, 200, { ok: true, data: { balance_inr: b, transactions: [] } })
+    }
     if (path === "/images/generations") return json(res, 200, { ok: true, data: { data: [{ b64_json: PNG.toString("base64") }], cost: 0.02 } })
     if (path !== "/chat/completions") return json(res, 404, { ok: false, error: { code: "not_found", message: "no route" } })
 
@@ -158,6 +168,7 @@ export async function startMock(): Promise<Mock> {
   return {
     url: `http://127.0.0.1:${port}/api/v1`,
     requests,
+    credits,
     chatRequests: () => requests.filter((r) => r.path === "/chat/completions"),
     close: () =>
       new Promise<void>((r) => {

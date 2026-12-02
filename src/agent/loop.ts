@@ -3,6 +3,7 @@ import { StreamAborted, type ChatResult } from "../core/api.js"
 import type { Msg, ToolCall } from "../core/sse.js"
 import { decide, suggestRule, type Decision, type GateContext } from "../permissions/permissions.js"
 import { errorResult, parseToolArgs, toolDefinitions, validate, type Risk, type TodoItem, type Tool, type ToolResult } from "../tools/registry.js"
+import type { BudgetGuard } from "../core/budget.js"
 import { ensureFits, SYSTEM_PROMPT, type TurnDeps } from "./turn.js"
 
 export const DEFAULT_MAX_STEPS = 40
@@ -59,6 +60,10 @@ export interface AgentUI {
   ask?(question: string): Promise<string | null>
   showTodos?(items: TodoItem[]): void
   notify?(msg: string): void
+  /** Budget warnings (80 percent, $1 without a cap). */
+  warn?(msg: string): void
+  /** Spend cannot be checked exactly; true to go on. Without it the turn stops (fail closed). */
+  confirmSpend?(msg: string): Promise<boolean>
 }
 
 export interface AgentDeps extends TurnDeps {
@@ -68,15 +73,18 @@ export interface AgentDeps extends TurnDeps {
   onAlwaysRule?(rule: string): Promise<void> | void
   maxSteps?: number
   cwd: string
+  budget?: BudgetGuard
 }
 
-export type StopReason = "done" | "aborted" | "step_limit" | "repeated_failure" | "malformed_args"
+export type StopReason = "done" | "aborted" | "step_limit" | "repeated_failure" | "malformed_args" | "budget"
 
 export interface AgentOutcome {
   stop: StopReason
   steps: number
   last?: ChatResult
   toolCalls: number
+  /** Why the budget stopped the turn. */
+  budgetMessage?: string
 }
 
 const toolMsg = (call: ToolCall, content: string): Msg => ({ role: "tool", tool_call_id: call.id, content })
@@ -97,10 +105,32 @@ export async function runAgentTurn(deps: AgentDeps, input: string, ui: AgentUI, 
   let malformed = 0
   let toolCalls = 0
   let last: ChatResult | undefined
+  const turnStart = session.totalCost
+  deps.budget?.startTurn()
+  /** Checked before every billable request, compaction included. */
+  const overBudget = async (): Promise<string | undefined> => {
+    const b = deps.budget
+    if (!b) return undefined
+    const v = b.check({ session: session.totalCost, turn: session.totalCost - turnStart, unpriced: session.unpriced })
+    if (v.action === "stop") return v.message
+    if (v.action === "ask") {
+      if (ui.confirmSpend && (await ui.confirmSpend(v.message))) {
+        b.acceptUnpriced(session.unpriced)
+        return overBudget()
+      }
+      return v.message
+    }
+    for (const n of v.notices) ui.warn?.(n)
+    return undefined
+  }
 
   for (let step = 1; step <= maxSteps; step++) {
     if (signal.aborted) return { stop: "aborted", steps: step - 1, last, toolCalls }
+    let why = await overBudget()
+    if (why) return budgetStop(why, step - 1, last, toolCalls)
     await ensureFits(deps, step === 1 ? input : "", (m) => ui.notify?.(m), signal)
+    why = await overBudget()
+    if (why) return budgetStop(why, step - 1, last, toolCalls)
     ui.onStep?.(step)
     let res: ChatResult
     try {
@@ -144,6 +174,11 @@ export async function runAgentTurn(deps: AgentDeps, input: string, ui: AgentUI, 
     }
   }
   return { stop: "step_limit", steps: maxSteps, last, toolCalls }
+}
+
+/** Nothing is added to history: at step 1 the user message was not sent; later, every tool call already has its result. */
+function budgetStop(message: string, steps: number, last: ChatResult | undefined, toolCalls: number): AgentOutcome {
+  return { stop: "budget", steps, last, toolCalls, budgetMessage: message }
 }
 
 interface Prepared {

@@ -8,10 +8,19 @@ export interface Args {
   yolo?: boolean
   maxSteps?: number
   noTools?: boolean
+  maxCost?: string
+  maxTurnCost?: string
   error?: string
 }
 
 const MODES = ["default", "acceptEdits", "plan"]
+
+function usdArg(v: string | undefined, name: string, a: Args): string | undefined {
+  if (v === undefined) return undefined
+  const n = Number(v.replace(/^\$/, ""))
+  if (!Number.isFinite(n) || n <= 0) a.error = `${name} must be a positive amount in USD, for example ${name} 2`
+  return v
+}
 
 export function parseArgs(argv: string[]): Args {
   const a: Args = {}
@@ -42,6 +51,8 @@ export function parseArgs(argv: string[]): Args {
       if (v !== undefined && (!Number.isInteger(n) || n < 1)) a.error = "--max-steps must be a positive integer"
       a.maxSteps = n
     } else if (x === "--no-tools") a.noTools = true
+    else if (is("--max-cost")) a.maxCost = usdArg(val("--max-cost"), "--max-cost", a)
+    else if (is("--max-turn-cost")) a.maxTurnCost = usdArg(val("--max-turn-cost"), "--max-turn-cost", a)
     else a.error = `unknown option: ${x}`
     if (a.error) break
   }

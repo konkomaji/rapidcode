@@ -120,7 +120,8 @@ Code: `src/tools/registry.ts` (contract, validation), `src/tools/builtin.ts`, `s
 - "Always" adds the narrowest rule to the session; saving it to `.rapidcode/permissions.json` is a second, explicit yes. Compound commands get no "always".
 - Child processes get the environment without `RAPIDROUTER_*_KEY` and without any value containing `sk-rr-`. Abort and timeout kill the whole process tree (`taskkill /T` on Windows, process group elsewhere).
 - Stops: 40 steps (`--max-steps`), the same failing call 3 times, or 3 consecutive rounds of malformed arguments.
-- Not yet built from the tables above: per-turn cost cap and session cap (M3), `/retry`, `web_fetch` (M5).
+- Spend caps (`src/core/budget.ts`): `BudgetGuard.check` runs before every request in the loop and again after `ensureFits`, so compaction counts. At or over 100 percent (with a 1e-9 tolerance for float sums) the next request does not start and the turn ends with `stop: "budget"`; nothing is appended to history. Unpriced replies (`usage.cost` missing) are counted on the session; with a cap set the loop asks through `AgentUI.confirmSpend`, and stops when there is no answer.
+- Not yet built from the tables above: `/retry`, `web_fetch` (M5).
 
 ## Prompt-injection stance
 

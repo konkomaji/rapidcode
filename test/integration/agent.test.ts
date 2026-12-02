@@ -12,6 +12,8 @@ import { builtinTools } from "../../src/tools/builtin.js"
 import { gateContext, loadPermissionState, type Mode } from "../../src/permissions/permissions.js"
 import { Repl } from "../../src/tui/repl.js"
 import type { Entry } from "../../src/core/catalog.js"
+import { BudgetGuard } from "../../src/core/budget.js"
+import { waitForCredit } from "../../src/commands/account.js"
 
 process.env.RAPIDCODE_NO_OPEN = "1"
 let mock: Mock
@@ -242,4 +244,85 @@ test("REPL: approval prompt, diff, tool lines and /permissions", async () => {
   assert.match(text, /permission mode: plan/)
   assert.match(text, /mode\s+plan/)
   assert.equal(fs.readFileSync(path.join(ws, "a.txt"), "utf8"), "alpha\nomega\n")
+})
+
+// ---- M3 budget guards ----
+
+test("acceptance: a runaway agent loop stops at the session cap and reports spend", async () => {
+  const { session, deps, ui } = setup({ maxSteps: 40 })
+  deps.budget = new BudgetGuard({ maxCost: 0.0025 }) // each mock request costs $0.001
+  const warned: string[] = []
+  ui.warn = (m) => warned.push(m)
+  const out = await runAgentTurn(deps, "LOOP:" + JSON.stringify([{ name: "list_files", args: {} }]), ui, new AbortController().signal)
+  assert.equal(out.stop, "budget")
+  assert.equal(mock.chatRequests().length, 3) // $0.003 >= $0.0025: the 4th request never starts
+  assert.equal(out.steps, 3)
+  assert.match(out.budgetMessage ?? "", /session spend \$0\.0030 reached the cap of \$0\.0025/)
+  assert.ok(Math.abs(session.totalCost - 0.003) < 1e-9)
+  assert.equal(warned.length, 1) // 80 percent warning once
+  // history stays valid: every tool call has its result
+  const calls = session.history.flatMap((m) => m.tool_calls ?? []).length
+  assert.equal(toolMsgs(session).length, calls)
+})
+
+test("per-turn cap stops the turn; the next turn starts fresh", async () => {
+  const { deps, ui } = setup()
+  deps.budget = new BudgetGuard({ maxTurnCost: 0.002 })
+  const out = await runAgentTurn(deps, "LOOP:" + JSON.stringify([{ name: "list_files", args: {} }]), ui, new AbortController().signal)
+  assert.equal(out.stop, "budget")
+  assert.equal(mock.chatRequests().length, 2)
+  const next = await runAgentTurn(deps, "hello", ui, new AbortController().signal)
+  assert.equal(next.stop, "done")
+})
+
+test("fail closed: with a cap, an unpriced reply stops the loop unless the user agrees", async () => {
+  const unpriced: Entry = { id: "mock/nocost", kind: "chat", ctx: 100000, tools: true }
+  const a = setup({ model: unpriced })
+  a.deps.budget = new BudgetGuard({ maxCost: 1 })
+  const out = await runAgentTurn(a.deps, tools([{ name: "list_files", args: {} }]), a.ui, new AbortController().signal)
+  assert.equal(out.stop, "budget")
+  assert.match(out.budgetMessage ?? "", /1 request reported no cost/)
+  assert.equal(a.session.unpriced, 1)
+
+  mock.requests.length = 0
+  const b = setup({ model: unpriced })
+  b.deps.budget = new BudgetGuard({ maxCost: 1 })
+  const asked: string[] = []
+  b.ui.confirmSpend = async (m) => (asked.push(m), true)
+  const ok = await runAgentTurn(b.deps, tools([{ name: "list_files", args: {} }]), b.ui, new AbortController().signal)
+  assert.equal(ok.stop, "done")
+  assert.equal(asked.length, 1)
+})
+
+test("REPL: /cap sets caps, a capped turn says the message was not sent, exit code 4", async () => {
+  const session = new Session({ model: A, cwd: ws })
+  const input = new PassThrough()
+  const output = new PassThrough()
+  let text = ""
+  output.on("data", (d) => (text += d))
+  const repl = new Repl({ client: client(), session, catalog: { entries: [A], fromCache: true }, cwd: ws, base: mock.url, input, output, tools: builtinTools() })
+  const done = repl.loop()
+  input.end(["/cap", "/cap 0.001", "/cap turn 0.5", "hello", "again", "/cap off", "/cap turn off", "/cap", "/exit"].join("\n") + "\n")
+  const code = await done
+  assert.match(text, /session cap {3}none/)
+  assert.match(text, /session cap {3}\$0\.0010/)
+  assert.match(text, /per-turn cap {2}\$0\.5000/)
+  assert.match(text, /ok:mock\/a:2/) // first message goes through ($0 spent)
+  assert.match(text, /stopped before the next request: session spend \$0\.0010 reached the cap of \$0\.0010; \/cap <usd> raises it \(your message was not sent\)/)
+  assert.equal(mock.chatRequests().length, 1)
+  assert.equal(code, 4)
+})
+
+test("/topup --wait: polling notices the balance rise; errors in between are ignored; Ctrl+C stops", async () => {
+  mock.credits.push(100, 100, 600)
+  const r = await waitForCredit(client(), 100, new AbortController().signal, { intervalMs: 1, timeoutMs: 5000 })
+  assert.deepEqual(r, { landed: true, inr: 600 })
+  mock.credits.length = 0
+  mock.credits.push(50)
+  const none = await waitForCredit(client(), 50, new AbortController().signal, { intervalMs: 1, timeoutMs: 30 })
+  assert.equal(none.landed, false)
+  const ctrl = new AbortController()
+  setTimeout(() => ctrl.abort(), 20)
+  await assert.rejects(waitForCredit(client(), 50, ctrl.signal, { intervalMs: 5, timeoutMs: 5000 }))
+  mock.credits.length = 0
 })

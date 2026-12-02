@@ -14,6 +14,8 @@ Keys are read only from the environment or the user config, never from project f
 | `RAPIDCODE_MODEL` | start-up model |
 | `RAPIDCODE_HOME` | state folder, default `~/.rapidcode` |
 | `RAPIDCODE_BASE_URL` | API base, default `https://rapidrouter.ai/api/v1`. Must be https; plain http only for `localhost` / `127.0.0.1` |
+| `RAPIDCODE_MAX_COST_USD` | default session spend cap in USD |
+| `RAPIDCODE_MAX_TURN_COST_USD` | default per-turn spend cap in USD |
 | `RAPIDCODE_NO_OPEN` | any value: do not open generated media files |
 | `NO_COLOR` | any value: no colour |
 
@@ -28,7 +30,10 @@ Written with mode 0600. All keys are optional; unknown keys are kept when RapidC
   "defaults": { "image": "google/gemini-2.5-flash-image" },
   "permissionMode": "default",
   "sessionLogs": true,
-  "compactModel": "anthropic/claude-haiku-5-5"
+  "compactModel": "anthropic/claude-haiku-5-5",
+  "maxCost": 2,
+  "maxTurnCost": 0.5,
+  "lowBalanceInr": 100
 }
 ```
 
@@ -40,6 +45,9 @@ Written with mode 0600. All keys are optional; unknown keys are kept when RapidC
 | `permissionMode` | `default`, `acceptEdits` or `plan` | no |
 | `sessionLogs` | `false` stops writing session files | no |
 | `compactModel` | model used for summaries | no |
+| `maxCost` | session spend cap in USD ([Spending](spending.md)) | no |
+| `maxTurnCost` | per-turn spend cap in USD | no |
+| `lowBalanceInr` | warn before a turn when the balance is under this many rupees; default 100, `0` turns it off | no |
 
 ## Project settings: `<project>/.rapidcode/settings.json`
 
@@ -47,7 +55,7 @@ Written with mode 0600. All keys are optional; unknown keys are kept when RapidC
 { "model": "anthropic/claude-haiku-5-5" }
 ```
 
-Only `model` is read. Keys, base URLs and permissions in this file are ignored.
+Only `model` is read. Keys, base URLs, permissions and spend caps in this file are ignored.
 
 ## Files RapidCode keeps
 

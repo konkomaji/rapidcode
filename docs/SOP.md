@@ -84,6 +84,8 @@ Tests: tool unit tests on a temp directory, path-escape tests, permission-matche
 
 **Goal:** no need to open the dashboard for day-to-day money questions.
 
+**Status:** in progress on `main`. Done: budget guards (`--max-cost`, `--max-turn-cost`, `/cap`, exit code 4, fail closed on unpriced replies), low-balance warning, `/topup --wait`. Both acceptance criteria have tests (`test/integration/agent.test.ts`). Open: `rapidcode keys`, `rapidcode analytics`, `rapidcode request <id>`, account rendering fixtures.
+
 Deliverables (see [11](blueprint/11-terminal-parity.md) for what is API-key, management-key or session-only)
 - `/balance`, `/usage [7|30]`, `/logs [n]`, `/key` `[seed: commands/account.ts]`
 - `/topup` opens the dashboard; with `--wait` it polls `/credits` until the balance rises, then confirms in the terminal `[new]`

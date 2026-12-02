@@ -3,6 +3,7 @@ import type { Readable, Writable } from "node:stream"
 import { StreamAborted, type ChatResult, type Client } from "../core/api.js"
 import { findExact, getCatalog, type CatalogState, type Entry } from "../core/catalog.js"
 import { updateConfig } from "../core/config.js"
+import { BudgetGuard, type BalanceWatch } from "../core/budget.js"
 import { isAbort } from "../core/errors.js"
 import { COMPACT_AT, estimateMessages, windowOf } from "../context/context.js"
 import { compactHistory, SYSTEM_PROMPT } from "../agent/turn.js"
@@ -47,6 +48,10 @@ export interface ReplOptions {
   /** yolo may only be entered when the process was started with --dangerously-skip-permissions. */
   allowYolo?: boolean
   maxSteps?: number
+  /** Spend caps; absent means none (a notice still appears past $1). */
+  budget?: BudgetGuard
+  /** Low-balance warning before turns; absent in tests. */
+  balance?: BalanceWatch
 }
 
 /** Queue of input lines so piped input and interactive input behave the same. */
@@ -104,12 +109,17 @@ export class Repl implements CommandHost {
   private sessionAllow: string[] = []
   private tools: Tool[]
   private system: string
+  budget: BudgetGuard
+  /** 4 when the last turn ended at a spend cap (exit code for scripts). */
+  private exitCode = 0
 
   constructor(private opts: ReplOptions) {
     this.session = opts.session
     this.client = opts.client
     this.catalog = opts.catalog.entries
     this.tools = opts.tools ?? []
+    this.budget = opts.budget ?? new BudgetGuard()
+    void opts.balance?.refresh()
     this.mode = opts.mode ?? "default"
     this.perms = loadPermissionState(opts.cwd)
     this.system = this.tools.length ? buildSystemPrompt({ cwd: opts.cwd, toolsEnabled: true }) : SYSTEM_PROMPT
@@ -182,6 +192,8 @@ export class Repl implements CommandHost {
   }
 
   async compact(focus?: string): Promise<void> {
+    const v = this.budget.check(this.spent())
+    if (v.action === "stop") return this.print(c.yellow(`not compacting: ${v.message}`))
     const r = await this.run("summarising older turns", (signal) => compactHistory(this.deps(), { keepTurns: 2, focus, signal }))
     if (!r) return
     if (!r.compacted) return this.print(c.dim(`nothing compacted: ${r.reason}`))
@@ -290,6 +302,7 @@ export class Repl implements CommandHost {
       tools: this.tools,
       cwd: this.opts.cwd,
       maxSteps: this.opts.maxSteps,
+      budget: this.budget,
       gate: () => gateContext(this.perms, this.mode, this.opts.cwd, this.sessionAllow),
       onAlwaysRule: (rule) => this.rememberRule(rule),
     }
@@ -373,7 +386,16 @@ export class Repl implements CommandHost {
       this.rl.close()
     }
     if (this.session.history.length && this.session.store) this.print(c.dim(`session saved (${usd(this.session.totalCost)}). Continue later with: rapidcode --continue`))
-    return 0
+    return this.exitCode
+  }
+
+  private spent() {
+    return { session: this.session.totalCost, turn: 0, unpriced: this.session.unpriced }
+  }
+
+  private balanceWarning(): void {
+    const w = this.opts.balance?.warning()
+    if (w) this.print(c.yellow("  " + w))
   }
 
   private async command(line: string): Promise<"exit" | void> {
@@ -392,6 +414,7 @@ export class Repl implements CommandHost {
   }
 
   private async chat(text: string): Promise<void> {
+    this.balanceWarning()
     const ctrl = new AbortController()
     this.busy = ctrl
     const before = this.ledgerTotals()
@@ -411,6 +434,19 @@ export class Repl implements CommandHost {
         const clean = sanitize(s)
         this.out.write(clean)
         if (clean) midLine = !clean.endsWith("\n")
+      },
+      warn: (m) => {
+        stop()
+        endLine()
+        this.print(c.yellow("  " + m))
+        stop = spinner("thinking")
+      },
+      confirmSpend: async (m) => {
+        stop()
+        endLine()
+        this.print(c.yellow("  " + m))
+        const a = await this.ask("  continue anyway? [y/N]: ")
+        return /^y(es)?$/i.test(a?.trim() ?? "")
       },
       notify: (m) => {
         stop()
@@ -455,7 +491,9 @@ export class Repl implements CommandHost {
         step_limit: `stopped after ${out.steps} steps (the step limit); say "continue" to go on`,
         repeated_failure: "stopped: the same tool call failed 3 times",
         malformed_args: "stopped: the model sent malformed tool arguments 3 times in a row",
+        budget: `stopped before the next request: ${out.budgetMessage ?? "spend cap"}${out.steps === 0 ? " (your message was not sent)" : ""}`,
       }
+      this.exitCode = out.stop === "budget" ? 4 : 0
       if (out.stop !== "done") this.print(out.stop === "aborted" ? c.dim(notes.aborted) : c.yellow(notes[out.stop]))
       else if (!out.last?.message.content && !out.toolCalls) this.print(c.dim("(empty reply)"))
       for (const l of this.turnLines(out.last, before, out.steps, out.toolCalls)) this.print(l)
@@ -542,6 +580,18 @@ export class Repl implements CommandHost {
     }
     const fn = handlers[kind]
     if (!fn) return this.print(c.red(`no handler for ${kind} models`))
+    this.balanceWarning()
+    const v = this.budget.check(this.spent())
+    if (v.action === "stop") {
+      this.exitCode = 4
+      return this.print(c.yellow(`not sent: ${v.message}`))
+    }
+    if (v.action === "ask") {
+      this.print(c.yellow("  " + v.message))
+      if (!/^y(es)?$/i.test((await this.ask("  continue anyway? [y/N]: "))?.trim() ?? "")) return this.print(c.dim("cancelled; nothing billed"))
+      this.budget.acceptUnpriced(s.unpriced)
+    }
+    for (const n of v.action === "ok" ? v.notices : []) this.print(c.yellow("  " + n))
     if (kind === "video") {
       const ok = await this.ask(c.yellow("Video bills a flat price when the render starts. Continue? [y/N] "))
       if (!/^y(es)?$/i.test(ok?.trim() ?? "")) return this.print(c.dim("cancelled; nothing billed"))
@@ -549,6 +599,7 @@ export class Repl implements CommandHost {
     const r = await this.run("", () => fn(this.client, model, text))
     if (!r) return
     s.addUsage(model, kind, undefined, r.cost)
+    this.exitCode = 0
     const note = [`[${kind} result from ${model}]`, r.files.length ? `saved: ${r.files.join(", ")}` : "", r.text ? `output:\n${r.text.length > 4000 ? r.text.slice(0, 4000) + " [...]" : r.text}` : ""]
       .filter(Boolean)
       .join("\n")

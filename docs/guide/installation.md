@@ -13,7 +13,7 @@ RapidCode is not published to the npm registry yet. Install it from GitHub, or r
 
 RapidCode has no runtime dependencies. Windows (PowerShell, Windows Terminal), macOS and Linux are supported and tested in CI.
 
-> **Use a capped key.** Give the key a monthly limit in the dashboard. Session spend caps arrive in milestone M3; until then the key limit is your hard stop.
+> **Use a capped key.** Give the key a monthly limit in the dashboard. RapidCode's own caps (`--max-cost`, see [Spending](spending.md)) run on your machine; the key limit is the stop that always holds.
 
 ## Option A: install the command from GitHub
 

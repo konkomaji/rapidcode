@@ -5,6 +5,7 @@ import { SYSTEM_PROMPT } from "../agent/turn.js"
 import type { Session } from "../session/session.js"
 import type { SessionInfo } from "../session/store.js"
 import { MODES, type Mode } from "../permissions/permissions.js"
+import { parseUsd, type BudgetGuard } from "../core/budget.js"
 import { c, num, trunc, usd } from "../tui/ui.js"
 
 /** What a slash command may use. Implemented by the REPL. */
@@ -25,6 +26,7 @@ export interface CommandHost {
   permissionLines(): string[]
   /** Run an abortable network action with a spinner; errors are printed, not thrown. */
   run<T>(label: string, fn: (signal: AbortSignal) => Promise<T>): Promise<T | undefined>
+  budget: BudgetGuard
 }
 
 export type CommandResult = "exit" | void
@@ -207,6 +209,33 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    name: "cap",
+    usage: "/cap [usd|off] | /cap turn [usd|off]",
+    summary: "show or set spend caps for this session",
+    run(h, args) {
+      const parts = args.split(/\s+/).filter(Boolean)
+      const turn = parts[0]?.toLowerCase() === "turn"
+      const val = turn ? parts[1] : parts[0]
+      if (val === undefined) {
+        for (const l of h.budget.describe()) h.print(l)
+        h.print(c.dim(`  spent so far ${usd(h.session.totalCost)} · warning at 80%, stop at 100% · set a default with "maxCost" in ~/.rapidcode/config.json`))
+        return
+      }
+      const lim = { ...h.budget.limits }
+      if (val.toLowerCase() === "off") {
+        if (turn) delete lim.maxTurnCost
+        else delete lim.maxCost
+      } else {
+        const n = parseUsd(val)
+        if (n === undefined || n === "invalid") return h.print(`not a USD amount: ${val}. Example: /cap 2 or /cap turn 0.5`)
+        if (turn) lim.maxTurnCost = n
+        else lim.maxCost = n
+      }
+      h.budget.set(lim)
+      for (const l of h.budget.describe()) h.print(l)
+    },
+  },
+  {
     name: "clear",
     usage: "/clear [--purge]",
     summary: "start a fresh conversation (--purge deletes the log)",
@@ -271,11 +300,19 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "topup",
-    usage: "/topup",
-    summary: "open the dashboard to add credit",
-    async run() {
-      const { topup } = await import("./account.js")
+    usage: "/topup [--wait]",
+    summary: "open the dashboard to add credit; --wait confirms when it lands",
+    async run(h, args) {
+      const { topup, currentInr, waitForCredit } = await import("./account.js")
+      if (!/(^|\s)--wait(\s|$)/.test(args)) return topup()
+      const start = await h.run("fetching balance", (signal) => currentInr(h.client, signal))
+      if (start === undefined) return
       topup()
+      h.print(`balance now ₹${start.toFixed(2)}; checking every 5 s for up to 15 minutes (Ctrl+C stops waiting)`)
+      const r = await h.run("waiting for the payment", (signal) => waitForCredit(h.client, start, signal))
+      if (!r) return
+      if (r.landed) h.print(c.green(`credit landed: ₹${start.toFixed(2)} -> ₹${r.inr.toFixed(2)} (+₹${(r.inr - start).toFixed(2)})`))
+      else h.print(c.yellow("no change after 15 minutes; run /balance later"))
     },
   },
   {

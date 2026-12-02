@@ -26,6 +26,10 @@
 | `429 Rate limited after automatic retries` | too many requests | wait a moment |
 | `5xx Provider or gateway fault` | upstream failure after failover | retry or switch model |
 | `Network error` | no connection to Rapid Router | check the network or proxy |
+| `stopped before the next request: session spend ... reached the cap` | the session cap (`--max-cost`, `/cap`) | `/cap <higher>` or `/cap off`, then "continue" |
+| `this turn spent ..., the per-turn cap is ...` | the per-turn cap | say "continue" for a new turn, or `/cap turn <usd>` |
+| `request(s) reported no cost` | a cap is set but a reply had no price | answer `y` to go on, or switch model |
+| `low balance: ₹... left` | balance under `lowBalanceInr` (default ₹100) | `/topup --wait` |
 | `stopped after 40 steps` | the agent hit the step limit | say "continue", or raise `--max-steps` |
 | `stopped: the same tool call failed 3 times` | the model is stuck | rephrase the request or switch model |
 | `Rapid Router trimmed the middle of the history` | conversation too long for the model | `/compact`, or a model with a bigger window |

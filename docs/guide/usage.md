@@ -13,6 +13,8 @@ rapidcode [options]
 | `--permission-mode <mode>` | `default`, `acceptEdits` or `plan` |
 | `--dangerously-skip-permissions` | yolo mode: every tool call runs without asking, including shell commands. Never saved |
 | `--max-steps <n>` | tool-loop steps per turn, default 40 |
+| `--max-cost <usd>` | session spend cap: warning at 80 percent, stop at 100 percent. See [Spending](spending.md) |
+| `--max-turn-cost <usd>` | spend cap for one turn (a message and its tool steps) |
 | `--no-tools` | chat only; no file or shell tools |
 | `-v, --version` | print the version |
 | `-h, --help` | print help |
@@ -24,9 +26,10 @@ rapidcode [options]
 | --- | --- |
 | 0 | normal exit |
 | 1 | unexpected runtime error |
-| 2 | usage error: unknown option, bad value, no API key in a non-interactive run, management key given, non-https base URL |
+| 2 | usage error: unknown option, bad value, no API key in a non-interactive run, management key given, non-https base URL, a cap that is not a positive amount |
+| 4 | the last turn ended at a spend cap |
 
-Codes 3 (permission denied, headless), 4 (budget stop) and 5 (network failure) are reserved for M3 and M7.
+Codes 3 (permission denied, headless) and 5 (network failure) are reserved for M7.
 
 ## The prompt line
 
@@ -47,6 +50,7 @@ Model, permission mode (hidden when `default`), session spend, folder. With a me
 | `/context` | message count, token estimate and a meter against the model's window |
 | `/compact [focus]` | summarise older turns now; optional focus text tells the summariser what to keep |
 | `/cost` | spend by model, with cached tokens and cache savings |
+| `/cap [usd\|off]`, `/cap turn [usd\|off]` | show or set the session and per-turn spend caps |
 | `/clear` | start a new conversation; the old one stays available with `/resume` |
 | `/clear --purge` | start a new conversation and delete the old session file |
 | `/resume [n]` | list earlier sessions from this folder, or resume number `n` |
@@ -56,7 +60,7 @@ Model, permission mode (hidden when `default`), session spend, folder. With a me
 | `/usage [7\|30]` | spend, requests and tokens for this key |
 | `/logs [n]` | recent requests with status and cost |
 | `/key` | this key's limit, usage and remaining |
-| `/topup` | open the Rapid Router dashboard to add credit |
+| `/topup [--wait]` | open the Rapid Router dashboard to add credit; `--wait` confirms in the terminal when the credit lands |
 | `/exit` | leave; aliases `/quit`, `/q` |
 
 A mistyped command gets a suggestion: `unknown command /modle. Did you mean /model?`. Tab completes command names.
