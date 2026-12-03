@@ -1,12 +1,13 @@
-# Keys, analytics and request details
+# Keys, analytics, request details and usage export
 
-Three commands run from the shell, outside a session. Each one prints its result and exits.
+Four commands run from the shell, outside a session. Each one prints its result and exits.
 
 | Command | Needs |
 | --- | --- |
 | `rapidcode keys ...` | a management key |
 | `rapidcode analytics ...` | a management key |
 | `rapidcode request <id>` | your runtime key (`RAPIDROUTER_API_KEY`) |
+| `rapidcode export ...` | your runtime key (`RAPIDROUTER_API_KEY`) |
 
 ## The management key
 
@@ -112,6 +113,33 @@ Shows the cost, tokens, provider, status and latency of one request. The id is t
   tokens       41,200 in · 610 out · 38,000 cached
   latency      2310 ms
 ```
+
+## `rapidcode export`
+
+Saves a usage CSV for accounting: one row per IST day, key, model, provider and status.
+
+```
+rapidcode export                          # last 30 days
+rapidcode export --days 7
+rapidcode export --from 2026-11-01 --to 2026-11-30 --status err
+rapidcode export --days 7 --out -         # print instead of saving
+```
+
+```
+Wrote 214 rows (2026-11-05 to 2026-12-04) to rapidcode-output/rapidrouter-usage-2026-11-05-2026-12-04.csv
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--days <n>` | the last n days, today included (default 30, at most 93) |
+| `--from <date> --to <date>` | an exact range of IST days, `YYYY-MM-DD`, at most 92 days apart; use instead of `--days` |
+| `--key-id <id>` | only one of your keys |
+| `--model <id>` | only one model |
+| `--status ok\|err` | only successful or only failed requests |
+| `--q <text>` | model or provider contains the text |
+| `--out <file>` | where to write; `-` prints to stdout. Default `rapidcode-output/rapidrouter-usage-<from>-<to>.csv` |
+
+Columns: `date, key_id, model, provider, status, requests, tokens_in, tokens_out, tokens_cached, cost_usd`. Costs in the file are in US dollars, the unit the ledger books in. Days follow India time, like the dashboard. Inside a session, use `/export` with the same options.
 
 ## Exit codes
 

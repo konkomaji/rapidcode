@@ -110,6 +110,12 @@ export class Client {
     return (j && typeof j === "object" && "data" in j ? j.data : j) as T
   }
 
+  /** GET that returns the body as text (CSV downloads). */
+  async text(path: string, signal?: AbortSignal): Promise<string> {
+    const res = await this.fetchRetry(path, { method: "GET", headers: this.headers(), signal })
+    return await res.text()
+  }
+
   async chatStream(opts: {
     model: string
     messages: Msg[]

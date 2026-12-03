@@ -10,7 +10,7 @@ How to install, run and configure RapidCode. This guide describes what works on 
 | [Models and memory](models-and-memory.md) | switching models, media models, compaction, resuming sessions |
 | [Tools and permissions](tools-and-permissions.md) | letting the agent read, edit and run commands safely |
 | [Spending and balance](spending.md) | setting spend caps, low-balance warning, topping up |
-| [Keys, analytics, requests](account.md) | managing runtime keys, account analytics, one request's cost |
+| [Keys, analytics, requests, export](account.md) | managing runtime keys, account analytics, one request's cost, usage CSV |
 | [Configuration](configuration.md) | environment variables, config files, where state is kept |
 | [Troubleshooting](troubleshooting.md) | something fails |
 

@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "data": {
+    "balance_shared": false,
+    "balance_inr": 1234.5,
+    "transactions": [
+      { "kind": "usage", "ref": "gen_01", "created_at": "2026-12-03T14:05:11Z", "inr": -2.4 },
+      { "kind": "topup", "ref": "order_77", "created_at": "2026-12-02T09:30:00Z", "inr": 1000 },
+      { "kind": "usage", "ref": null, "created_at": "2026-12-01T18:44:02Z", "inr": -0.35 }
+    ]
+  }
+}

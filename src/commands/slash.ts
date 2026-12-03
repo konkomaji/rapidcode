@@ -290,6 +290,25 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    name: "export",
+    usage: "/export [--days n | --from d --to d] [--out file]",
+    summary: "usage CSV for accounting, saved under rapidcode-output/",
+    async run(h, args) {
+      const { exportCommand } = await import("./account.js")
+      const { cliError } = await import("./keys.js")
+      const { isAbort } = await import("../core/errors.js")
+      const io = { out: (s = "") => h.print(s), err: (s: string) => h.print(c.red(s)), confirm: async () => null }
+      await h.run("exporting usage", async (signal) => {
+        try {
+          await exportCommand(h.client, args.split(/\s+/).filter(Boolean), io, { signal })
+        } catch (e) {
+          if (isAbort(e)) throw e
+          h.print(c.red(cliError(e, false)))
+        }
+      })
+    },
+  },
+  {
     name: "key",
     usage: "/key",
     summary: "this key's limit, usage and remaining",

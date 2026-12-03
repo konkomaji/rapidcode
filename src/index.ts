@@ -10,6 +10,7 @@ Usage:
   rapidcode keys <command>      manage runtime keys (management key)
   rapidcode analytics [opts]    account usage breakdowns (management key)
   rapidcode request <id>        cost and tokens of one request
+  rapidcode export [opts]       usage CSV for accounting (--days, --from/--to, --out)
   rapidcode -p "<prompt>"       one-shot headless run          (milestone M7)
 
 Options:
@@ -38,9 +39,9 @@ In the session, /help lists commands. Switching model keeps the conversation.
 Exit codes: 0 ok, 1 runtime error, 2 usage error, 4 the session ended at a spend cap.
 `
 
-const SUBCOMMANDS = ["keys", "analytics", "request"]
+const SUBCOMMANDS = ["keys", "analytics", "request", "export"]
 
-/** keys, analytics, request: one-shot account commands, no session. */
+/** keys, analytics, request, export: one-shot account commands, no session. */
 async function subcommand(name: string, argv: string[]): Promise<number> {
   const { resolveBase, loadConfig, resolveKey, resolveManagementKey } = await import("./core/config.js")
   const { Client } = await import("./core/api.js")
@@ -70,6 +71,13 @@ async function subcommand(name: string, argv: string[]): Promise<number> {
       for (const l of await k.requestLines(new Client(key, { base }), id)) io.out(l)
       return 0
     }
+    if (name === "export") {
+      const a = await import("./commands/account.js")
+      if (argv[0] === "help" || argv.includes("--help") || argv.includes("-h")) return io.out(a.EXPORT_HELP), 0
+      const key = resolveKey(cfg)
+      if (!key) throw new k.UsageError("No API key. Set RAPIDROUTER_API_KEY (a runtime key, sk-rr-v1-...).")
+      return await a.exportCommand(new Client(key, { base }), argv, io)
+    }
     const help = argv.length === 0 ? name === "keys" : argv[0] === "help" || argv.includes("--help") || argv.includes("-h")
     if (help) return io.out(name === "keys" ? k.KEYS_HELP : k.ANALYTICS_HELP), 0
     const mk = resolveManagementKey(cfg)
@@ -77,7 +85,7 @@ async function subcommand(name: string, argv: string[]): Promise<number> {
     const cl = new Client(mk.key, { base })
     return name === "keys" ? await k.keysCommand(cl, argv, io) : await k.analyticsCommand(cl, argv, io)
   } catch (e) {
-    io.err(k.cliError(e, name !== "request"))
+    io.err(k.cliError(e, name === "keys" || name === "analytics"))
     return e instanceof k.UsageError || /must use https|not a valid URL/.test((e as Error)?.message ?? "") ? 2 : 1
   }
 }

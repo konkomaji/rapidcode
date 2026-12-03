@@ -13,7 +13,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `rapidcode keys list|show|create|edit|limit|disable|enable|rotate|delete` with a management key (`RAPIDROUTER_MANAGEMENT_KEY`); the new secret is printed once; `delete` and `rotate` confirm, and need `--yes` without a terminal
 - `rapidcode analytics` (spend, requests, tokens and more, grouped and rolled up) and `rapidcode analytics meta`
 - `rapidcode request <id>` and `/request <id>`: cost, tokens and latency of one request
-- User guide page [Keys, analytics and request details](docs/guide/account.md)
+- User guide page [Keys, analytics, request details and usage export](docs/guide/account.md)
+- `rapidcode export` and `/export`: usage CSV for accounting (`--days`, `--from`/`--to`, `--key-id`, `--model`, `--status`, `--q`, `--out`), saved under `rapidcode-output/`
+- `/usage` shows this month's spend and projection, and the error count
 - Agent tools (M2): `read_file`, `list_files`, `grep`, `write_file`, `edit_file`, `bash`, `todo`, `ask_user`, with JSON-schema argument checks and a 30,000-character output cap
 - Agent loop: tool calls run until the model answers; read-only calls run in parallel; step limit (`--max-steps`, default 40); stops on 3 repeated failures or 3 rounds of malformed arguments; models without tool support get no tools
 - Permission gate with modes `default`, `acceptEdits`, `plan` and `yolo` (`--permission-mode`, `--dangerously-skip-permissions`), rule files, deny-wins evaluation, compound-command splitting, symlink-safe workspace checks, and a trust prompt for project allow rules
@@ -29,6 +31,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Piped input echoes each prompt and answer, so transcripts read like a session
 
 ### Fixed
+- `/usage` showed `n/a` for every model and key row and never showed the previous window; it now reads the fields the API sends (`cost_inr`, `totals.prev_spend_inr`)
 - Windows-only test failures on CI: 8.3 short temp paths in the symlink test, and a cold PowerShell start exceeding the 3 s test timeout
 
 ### Added (M1)

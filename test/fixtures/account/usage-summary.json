@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "data": {
+    "totals": {
+      "requests": "412", "tokens": "1830450", "errors": "3", "p50_ms": 840,
+      "prev_requests": "380", "prev_tokens": "1500000", "prev_errors": "1", "prev_p50_ms": 910,
+      "spend_inr": 182.75, "prev_spend_inr": 150.1
+    },
+    "daily": [
+      { "day": "2026-12-03", "requests": "60", "errors": "0", "tokens": "250000", "spend_inr": 25.5 }
+    ],
+    "by_model": [
+      { "model": "anthropic/claude-sonnet-5-5", "requests": "300", "errors": "2", "tokens": "1500000", "cost_inr": 160.2 },
+      { "model": "openai/gpt-mini", "requests": "112", "errors": "1", "tokens": "330450", "cost_inr": 22.55 }
+    ],
+    "by_key": [
+      { "key_id": "key_abc", "key_name": "laptop", "requests": "412", "errors": "3", "tokens": "1830450", "cost_inr": 182.75, "last_at": "2026-12-03T14:05:11Z" }
+    ],
+    "days": 7,
+    "from": null,
+    "to": null,
+    "month": { "spend_inr": 310.4, "requests": 700, "day": 4, "days_in_month": 31, "projected_inr": 2405.6 },
+    "sdk": null
+  }
+}

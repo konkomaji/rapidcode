@@ -23,7 +23,7 @@ Credential tiers (from Rapid Router's OpenAPI security schemes):
 | Model catalogue, endpoints, uptime | none | `models`, `/models` | M1 |
 | Token estimate | none | `/context`, `tokenize` | M5 |
 | Balance and ledger | A | `balance` | seeded, M3 |
-| Usage summary, request logs, CSV export | A | `usage`, `logs`, `export` | seeded, M3 |
+| Usage summary, request logs, CSV export | A | `usage`, `logs`, `export` | done (M3) |
 | This key's limit and spend | A | `key` | seeded, M3 |
 | Per-request detail (`/generation`) | A | `rapidcode request <id>`, `/request` | done (M3) |
 | Create, list, limit, disable, delete, rotate runtime keys | B | `keys ...` | done (M3) |

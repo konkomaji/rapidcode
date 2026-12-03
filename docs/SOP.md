@@ -84,7 +84,7 @@ Tests: tool unit tests on a temp directory, path-escape tests, permission-matche
 
 **Goal:** no need to open the dashboard for day-to-day money questions.
 
-**Status:** implemented on `main`. Budget guards (`--max-cost`, `--max-turn-cost`, `/cap`, exit code 4, fail closed on unpriced replies), low-balance warning, `/topup --wait`, `rapidcode keys`, `rapidcode analytics`, `rapidcode request <id>` / `/request`. Both acceptance criteria have tests (`test/integration/agent.test.ts`); key management runs against the mock in `test/integration/account.test.ts`. Request shapes follow the live OpenAPI 1.0.0 (checked 2026-12-02). Open: a live check with real keys, recorded fixtures for `/balance`, `/usage` and `/logs` rendering, `export` (CSV).
+**Status:** implemented on `main`. Budget guards (`--max-cost`, `--max-turn-cost`, `/cap`, exit code 4, fail closed on unpriced replies), low-balance warning, `/topup --wait`, `rapidcode keys`, `rapidcode analytics`, `rapidcode request <id>` / `/request`. Both acceptance criteria have tests (`test/integration/agent.test.ts`); key management runs against the mock in `test/integration/account.test.ts`. Request shapes follow the live OpenAPI 1.0.0 (checked 2026-12-02). `rapidcode export` / `/export` (CSV, `/usage/export`). Account rendering is tested against fixtures shaped by the live OpenAPI (`test/fixtures/account/`, checked 2026-12-04). Open: a live check with real keys.
 
 Deliverables (see [11](blueprint/11-terminal-parity.md) for what is API-key, management-key or session-only)
 - `/balance`, `/usage [7|30]`, `/logs [n]`, `/key` `[seed: commands/account.ts]`

@@ -71,6 +71,17 @@ export async function startMock(): Promise<Mock> {
       else json(res, 200, { ok: true, data: { id, model: "mock/a", provider_name: "mockprov", created_at: "2026-12-02T10:00:00Z", total_cost: 0.00123, tokens_prompt: 1200, tokens_completion: 80, native_tokens_cached: 1000, latency: 812, status: 200 } })
       return true
     }
+    if (u.pathname === "/usage/export") {
+      const from = u.searchParams.get("from") ?? ""
+      const to = u.searchParams.get("to") ?? ""
+      if (!/^\d{4}-\d\d-\d\d$/.test(from) || !/^\d{4}-\d\d-\d\d$/.test(to)) return json(res, 400, { ok: false, error: { code: "bad_request", message: "from and to are required (YYYY-MM-DD)" } }), true
+      if (u.searchParams.get("key_id") === "key_missing") return json(res, 404, { ok: false, error: { code: "not_found", message: "key_id is not a key on this account" } }), true
+      const head = "date,key_id,model,provider,status,requests,tokens_in,tokens_out,tokens_cached,cost_usd\n"
+      const body = from === "2020-01-01" ? "" : `${from},key_1,mock/a,mockprov,ok,12,4800,320,2000,0.0123\n${to},key_1,mock/b,mockprov,err,1,90,0,0,0\n`
+      res.writeHead(200, { "content-type": "text/csv", "content-disposition": `attachment; filename=rapidrouter-usage-${from}-${to}.csv` })
+      res.end(head + body)
+      return true
+    }
     const isMgmt = u.pathname.startsWith("/provisioning/") || u.pathname.startsWith("/analytics/")
     if (!isMgmt) return false
     if (auth !== MGMT) return json(res, 401, { ok: false, error: { code: "unauthorized", message: "Missing or invalid management key" } }), true

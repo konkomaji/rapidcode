@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "data": {
+    "rows": [
+      { "id": "gen_01", "key_id": "key_abc", "model": "anthropic/claude-sonnet-5-5", "provider": "anthropic", "status": 200, "latency_ms": 812, "tokens_in": 1200, "tokens_out": 80, "tokens_reasoning": 0, "tokens_cached": 1000, "cost_usd": "0.00123", "app_url": null, "app_title": "RapidCode", "user_tag": null, "created_at": "2026-12-03T14:05:11Z", "error_message": null, "preset": null, "sdk": null, "cache_hit": false },
+      { "id": "gen_02", "key_id": "key_abc", "model": "openai/gpt-mini", "provider": "openai", "status": 429, "latency_ms": 40, "tokens_in": 0, "tokens_out": 0, "tokens_reasoning": 0, "tokens_cached": 0, "cost_usd": "0", "app_url": null, "app_title": "RapidCode", "user_tag": null, "created_at": "2026-12-03T14:01:00Z", "error_message": "rate limited", "preset": null, "sdk": null, "cache_hit": false }
+    ],
+    "total": 2
+  }
+}

@@ -18,7 +18,7 @@ rapidcode [options]
 | `--no-tools` | chat only; no file or shell tools |
 | `-v, --version` | print the version |
 | `-h, --help` | print help |
-| `keys`, `analytics`, `request <id>` | account subcommands; see [Keys, analytics, requests](account.md) |
+| `keys`, `analytics`, `request <id>`, `export` | account subcommands; see [Keys, analytics, requests, export](account.md) |
 | `-p "<prompt>"` | _(planned, M7)_ headless run; currently exits with code 2 |
 
 ### Exit codes
@@ -58,9 +58,10 @@ Model, permission mode (hidden when `default`), session spend, folder. With a me
 | `/permissions` | show mode and rules. Alias `/perm` |
 | `/permissions <mode>` | switch to `default`, `acceptEdits` or `plan` |
 | `/balance` | rupee balance and recent ledger rows |
-| `/usage [7\|30]` | spend, requests and tokens for this key |
+| `/usage [7\|30]` | spend, requests and tokens for this key, the previous window, and this month's projection |
 | `/logs [n]` | recent requests with status and cost |
 | `/key` | this key's limit, usage and remaining |
+| `/export [options]` | save a usage CSV under `rapidcode-output/` (same options as `rapidcode export`) |
 | `/request <id>` | cost, tokens and latency of one request; alias `/req` |
 | `/topup [--wait]` | open the Rapid Router dashboard to add credit; `--wait` confirms in the terminal when the credit lands |
 | `/exit` | leave; aliases `/quit`, `/q` |
