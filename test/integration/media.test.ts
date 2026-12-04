@@ -201,7 +201,7 @@ test("REPL one-shots: ask for a model when several fit; video asks before billin
   assert.match(text, /pick a model for \/image first: \/image --model <id>/)
   assert.match(text, /mock\/a is a chat model, not image/)
   assert.match(text, /no image model matches "nomatch"/)
-  assert.match(text, /Render with mock\/video\? Video bills a flat price when the render starts/)
+  assert.match(text, /Video bills a flat price when the render starts\.\n\s+Render with mock\/video\?  1\. Yes, render  2\. No, cancel/)
   assert.match(text, /cancelled; nothing billed/)
   assert.match(text, /unknown option --bogus for \/image/)
   assert.equal(mock.requests.filter((r) => r.path.startsWith("/images") || r.path.startsWith("/videos")).length, 0)

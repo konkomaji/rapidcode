@@ -1,3 +1,4 @@
+import fs from "node:fs"
 import path from "node:path"
 import readline from "node:readline"
 import type { Readable, Writable } from "node:stream"
@@ -30,10 +31,13 @@ import type { RoutePrefs } from "../core/routing.js"
 import { explain } from "./errors.js"
 import { Screen, type LineSource } from "./screen.js"
 import { composeSystem, type InstructionFile } from "../project/instructions.js"
+import type { Choice, DialogSpec } from "./screen.js"
 import { connectAll, readProjectMcp, type McpClient, type McpServerConfig } from "../mcp/client.js"
 import { expandTemplate, loadCustomCommands, type CustomCommand } from "../project/commands.js"
 import { countHooks, HOOK_EVENTS, HookRunner, mergeHooks, readProjectHooks, type HookConfig } from "../hooks/hooks.js"
-import { c, num, oneLine, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
+import { box, c, glyph, num, oneLine, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
+import { ISSUES_URL, REPO_URL, Stars } from "./stars.js"
+import { home as stateHome } from "../core/config.js"
 
 export interface ReplOptions {
   client: Client
@@ -119,6 +123,22 @@ class Lines implements LineSource {
     return new Promise((r) => this.waiters.push(r))
   }
 
+  /** Text fallback for a dialog: options listed, answered by number, letter, or Enter for the default. */
+  async choose(spec: DialogSpec): Promise<string | null> {
+    for (const l of spec.lines ?? []) this.echo(`    ${l}\n`)
+    const def = spec.choices[spec.def ?? 0]
+    const keys = spec.choices.map((ch, i) => (i === (spec.def ?? 0) ? ch.key.toUpperCase() : ch.key)).join("/")
+    const opts = spec.choices.map((ch, i) => `${i + 1}. ${ch.label}`).join("  ")
+    const ans = await this.next(`  ${spec.title}  ${c.dim(opts)}  [${keys}]: `)
+    if (ans === null) return null
+    const a = ans.trim().toLowerCase()
+    if (!a) return def.key
+    const n = Number(a)
+    if (Number.isInteger(n) && n >= 1 && n <= spec.choices.length) return spec.choices[n - 1].key
+    const hit = spec.choices.find((ch) => ch.key === a || ch.label.toLowerCase() === a || (a === "yes" && ch.key === "y") || (a === "always" && ch.key === "a"))
+    return hit ? hit.key : spec.escKey
+  }
+
   /** Resolve pending reads with null (Ctrl+C during an approval prompt). */
   cancelPending(): void {
     for (const w of this.waiters.splice(0)) w(null)
@@ -154,6 +174,9 @@ export class Repl implements CommandHost {
   private custom: CustomCommand[] = []
   presetFrom?: string
   private mcp: McpClient[] = []
+  private welcomePending = false
+  private stars?: Stars
+  private feedbackRating?: number
   private balanceTimer?: NodeJS.Timeout
   private out: Writable
   private busy?: AbortController
@@ -192,7 +215,8 @@ export class Repl implements CommandHost {
         commands: () => this.menuItems(),
         onInterrupt: () => this.interrupt(),
         busy: () => Boolean(this.busy),
-        placeholder: "Ask anything · / for commands · Alt+Enter for a new line",
+        placeholder: "Ask anything, or type / for commands",
+        clearOnStart: true,
       })
       this.lines = this.screen
     } else this.lines = this.plainInput(input, terminal)
@@ -233,6 +257,12 @@ export class Repl implements CommandHost {
 
   ask(prompt: string): Promise<string | null> {
     return this.lines.next(prompt)
+  }
+
+  /** Yes or no as a dialog (arrows, Enter, y/n, Esc = no). */
+  async confirm(title: string, lines: string[] = [], yesLabel = "Yes", noLabel = "No"): Promise<boolean> {
+    const k = await this.lines.choose({ title, lines, choices: [{ key: "y", label: yesLabel }, { key: "n", label: noLabel }], def: 1, escKey: "n" })
+    return k === "y"
   }
 
   get projectDir(): string {
@@ -291,8 +321,7 @@ export class Repl implements CommandHost {
       else {
         this.print(c.yellow("This project's .rapidcode/hooks.json wants to run shell commands:"))
         for (const ev of HOOK_EVENTS) for (const h of proj.hooks[ev] ?? []) this.print(`  ${ev}${h.matcher ? ` (${h.matcher})` : ""}: ${sanitize(h.command)}`)
-        const ans = await this.ask("Run these hooks in this folder? [y/N] ")
-        if (/^y(es)?$/i.test(ans?.trim() ?? "")) {
+        if (await this.confirm("Run these hooks in this folder?", [], "Yes, trust them", "No, skip them")) {
           trustContent(this.opts.cwd, "hooks", proj.raw)
           project = proj.hooks
           this.print(c.dim("trusted; editing the file asks again"))
@@ -324,8 +353,7 @@ export class Repl implements CommandHost {
       else {
         this.print(c.yellow("This project's .rapidcode/mcp.json wants to start MCP servers:"))
         for (const [n, s] of Object.entries(proj.servers)) this.print(`  ${n}: ${sanitize([s.command, ...(s.args ?? [])].join(" "))}`)
-        const ans = await this.ask("Start these servers in this folder? [y/N] ")
-        if (/^y(es)?$/i.test(ans?.trim() ?? "")) {
+        if (await this.confirm("Start these MCP servers in this folder?", [], "Yes, trust them", "No, skip them")) {
           trustContent(this.opts.cwd, "mcp", proj.raw)
           project = proj.servers
           this.print(c.dim("trusted; editing the file asks again"))
@@ -460,8 +488,7 @@ export class Repl implements CommandHost {
 
   private async rememberRule(rule: string): Promise<void> {
     if (!this.sessionAllow.includes(rule)) this.sessionAllow.push(rule)
-    const ans = await this.ask(`  save ${c.bold(rule)} to .rapidcode/permissions.json for next time? [y/N] `)
-    if (/^y(es)?$/i.test(ans?.trim() ?? "")) {
+    if (await this.confirm("Save this rule for next time?", [c.bold(rule) + c.dim("  → .rapidcode/permissions.json")], "Yes, save it", "No, this session only")) {
       try {
         saveProjectAllow(this.opts.cwd, rule)
         this.perms = loadPermissionState(this.opts.cwd)
@@ -479,8 +506,7 @@ export class Repl implements CommandHost {
     this.print(c.yellow(`This project's ${projectRulesPath(this.opts.cwd)} wants to widen permissions:`))
     for (const r of p.allow) this.print(`  allow ${r}`)
     for (const d of p.additionalDirectories) this.print(`  extra directory ${d}`)
-    const ans = await this.ask("Trust these rules for this folder? [y/N] ")
-    if (/^y(es)?$/i.test(ans?.trim() ?? "")) {
+    if (await this.confirm("Trust these rules for this folder?", [], "Yes, trust them", "No, ignore them")) {
       trustProject(this.opts.cwd)
       this.perms = loadPermissionState(this.opts.cwd)
       this.print(c.dim("trusted; editing the file asks again"))
@@ -583,6 +609,7 @@ export class Repl implements CommandHost {
 
   banner(): void {
     const s = this.session
+    if (this.screen) return void (this.welcomePending = true)
     this.print(`${c.bold("rapidcode")} ${this.opts.version ?? ""} ${c.dim("· unofficial terminal companion for Rapid Router")}`)
     this.print(`  model ${c.cyan(s.model.id)} ${c.dim(`[${s.kind}]`)}   cwd ${shortCwd(this.opts.cwd)}`)
     if (s.history.length) this.print(c.dim(`  resumed ${s.history.length} messages · ${usd(s.totalCost)} spent so far`))
@@ -599,10 +626,38 @@ export class Repl implements CommandHost {
     this.print(c.dim("  /help for commands · /model to switch (history is kept) · Ctrl+C aborts"))
   }
 
+  /** The boxed welcome panel of the full interface. */
+  private welcome(): void {
+    const s = this.session
+    const cols = Math.max(40, ((this.out as NodeJS.WriteStream).columns || 80) - 1)
+    const w = Math.min(cols, 84)
+    this.stars = new Stars(stateHome())
+    this.stars.refresh()
+    // the mark: a lowercase r with a green cursor, two rows tall
+    const lines = [
+      `${c.bold("█▀▀")} ${c.green("█")}  ${c.bold("RapidCode")} ${c.dim(this.opts.version ?? "")}`,
+      `${c.bold("█  ")} ${c.green("█")}  ${c.dim("every model on Rapid Router, in your terminal · unofficial")}`,
+      "",
+      `${c.dim("model ")}  ${c.cyan(s.model.id)} ${c.dim(`[${s.kind}]`)}`,
+      `${c.dim("folder")}  ${shortCwd(this.opts.cwd)}`,
+    ]
+    if (this.tools.length)
+      lines.push(`${c.dim("tools ")}  ${s.model.tools === false ? c.yellow("off: this model has no tool support") : `on · ${modeLabel(this.mode)}`}`)
+    if (s.history.length) lines.push(`${c.dim("resumed")} ${s.history.length} messages · ${usd(s.totalCost)} spent so far`)
+    if (this.instructions.length)
+      lines.push(`${c.dim("memory")}  ${this.instructions.map((f) => (f.scope === "user" ? "~/.rapidcode/RAPIDCODE.md" : path.relative(this.opts.cwd, f.path).replace(/\\/g, "/"))).join(", ")}`)
+    if (this.custom.length) lines.push(`${c.dim("custom")}  ${this.custom.slice(0, 6).map((x) => "/" + x.name).join(" ")}${this.custom.length > 6 ? " …" : ""}`)
+    lines.push("", c.dim("Tips: /model to switch model · /help for commands · /init to set up this project"))
+    for (const l of box(lines, w, { colour: c.green })) this.print(l)
+    for (const n of this.opts.notes ?? []) this.print(c.yellow("  " + n))
+    if (this.mode === "yolo") this.print(c.red("  YOLO MODE: every tool call runs without asking, including shell commands."))
+  }
+
   async loop(): Promise<number> {
     const onSig = () => this.interrupt()
     if (this.opts.processSigint) process.on("SIGINT", onSig)
     this.screen?.start()
+    if (this.welcomePending) this.welcome()
     const poll = this.opts.balancePollMs ?? 60_000
     if (this.screen && this.opts.balance && poll > 0) {
       this.balanceTimer = setInterval(() => {
@@ -622,7 +677,10 @@ export class Repl implements CommandHost {
         const spent = this.session.totalCost
         try {
           if (text.startsWith("/") && !text.startsWith("//")) {
-            if ((await this.command(text)) === "exit") break
+            if ((await this.command(text)) === "exit") {
+              await this.rate()
+              break
+            }
             continue
           }
           const msg = text.startsWith("//") ? raw.trimStart().slice(1) : raw
@@ -639,7 +697,55 @@ export class Repl implements CommandHost {
       this.lines.close()
     }
     if (this.session.history.length && this.session.store) this.print(c.dim(`session saved (${usd(this.session.totalCost)}). Continue later with: rapidcode --continue`))
+    if (this.stars) this.goodbye()
     return this.exitCode
+  }
+
+  /**
+   * Ask once, on /exit, how the session went (1 bad, 2 fine, 3 good; Esc skips). Only in the full interface and
+   * after at least two messages. The answer stays on this machine in ~/.rapidcode/feedback.jsonl.
+   */
+  private async rate(): Promise<void> {
+    if (!this.screen || process.env.RAPIDCODE_NO_FEEDBACK) return
+    const asked = this.session.history.filter((m) => m.role === "user").length
+    if (asked < 2) return
+    const k = await this.lines.choose({
+      title: "How is RapidCode doing this session?",
+      lines: [c.dim("Optional. Your answer stays on this computer.")],
+      choices: [
+        { key: "1", label: "Bad" },
+        { key: "2", label: "Fine" },
+        { key: "3", label: "Good" },
+        { key: "0", label: "Skip" },
+      ],
+      def: 2,
+      escKey: "0",
+    })
+    if (!k || k === "0") return
+    try {
+      fs.mkdirSync(stateHome(), { recursive: true })
+      fs.appendFileSync(path.join(stateHome(), "feedback.jsonl"), JSON.stringify({ at: new Date().toISOString(), rating: Number(k), model: this.session.model.id, messages: asked, version: this.opts.version }) + "\n")
+    } catch {
+      /* best effort */
+    }
+    this.feedbackRating = Number(k)
+  }
+
+  /** Goodbye panel of the full interface: what the session cost, how to come back, star and feedback links. */
+  private goodbye(): void {
+    const cols = Math.max(40, ((this.out as NodeJS.WriteStream).columns || 80) - 1)
+    const t = this.ledgerTotals()
+    const n = this.stars?.value
+    const lines = [
+      c.bold("Thanks for using RapidCode."),
+      c.dim(`${this.session.history.filter((m) => m.role === "user").length} messages · ${num(t.inTok)} in · ${num(t.outTok)} out · ${usd(this.session.totalCost)} this session`),
+      "",
+      `${c.yellow("★")} Enjoying it? Star the project on GitHub${n !== undefined ? c.dim(` (${num(n)} star${n === 1 ? "" : "s"} so far)`) : ""}:`,
+      "  " + c.cyan(REPO_URL),
+      this.feedbackRating === 1 ? `${c.red(glyph.dot)} Sorry it went badly. What went wrong? Tell us:` : `${c.green(glyph.dot)} Feedback, ideas or a bug? Tell us:`,
+      "  " + c.cyan(ISSUES_URL),
+    ]
+    this.out.write(["", ...box(lines, Math.min(cols, 76), { colour: c.dim }), ""].join("\n"))
   }
 
   /** Refetch the balance for the status bar now and once more shortly after (debits can land late). */
@@ -708,8 +814,7 @@ export class Repl implements CommandHost {
         stop()
         endLine()
         this.print(c.yellow("  " + m))
-        const a = await this.ask("  continue anyway? [y/N]: ")
-        return /^y(es)?$/i.test(a?.trim() ?? "")
+        return this.confirm("Continue anyway?", [], "Yes, continue", "No, stop")
       },
       notify: (m) => {
         stop()
@@ -772,20 +877,26 @@ export class Repl implements CommandHost {
   }
 
   private async approve(req: ApprovalRequest): Promise<ApprovalAnswer> {
-    this.print(`  ${c.yellow("?")} ${c.bold(oneLine(req.summary))}  ${c.dim(`(${req.reason})`)}`)
+    if (!this.screen) this.print(`  ${c.yellow("?")} ${c.bold(oneLine(req.summary))}  ${c.dim(`(${req.reason})`)}`)
     if (req.detail) {
       for (const l of sanitize(req.detail).split("\n")) {
         this.print("    " + (l.startsWith("- ") ? c.red(l) : l.startsWith("+ ") ? c.green(l) : c.dim(l)))
       }
     }
     const defYes = req.risk === "read" || req.risk === "write"
-    const opts = (defYes ? "[Y]es / [n]o" : "[y]es / [N]o") + (req.rule ? ` / [a]lways ${c.dim(req.rule)}` : "")
-    const ans = await this.ask(`  allow? ${opts}: `)
-    if (ans === null) return "no"
-    const a = ans.trim().toLowerCase()
-    if (!a) return defYes ? "yes" : "no"
-    if (a === "y" || a === "yes") return "yes"
-    if ((a === "a" || a === "always") && req.rule) return "always"
+    const what = req.risk === "exec" ? (req.tool.startsWith("mcp__") ? "Use this tool?" : "Run this command?") : req.risk === "write" ? "Make this change?" : req.risk === "network" ? "Allow network access?" : "Allow this?"
+    const choices: Choice[] = [{ key: "y", label: "Yes" }]
+    if (req.rule) choices.push({ key: "a", label: "Yes, and don't ask again", hint: req.rule })
+    choices.push({ key: "n", label: "No" })
+    const k = await this.lines.choose({
+      title: what,
+      lines: this.screen ? [c.bold(oneLine(req.summary)), c.dim(req.reason)] : [],
+      choices,
+      def: defYes ? 0 : choices.length - 1,
+      escKey: "n",
+    })
+    if (k === "y") return "yes"
+    if (k === "a" && req.rule) return "always"
     return "no"
   }
 
@@ -904,7 +1015,7 @@ export class Repl implements CommandHost {
     }
     if (v.action === "ask") {
       this.print(c.yellow("  " + v.message))
-      if (!/^y(es)?$/i.test((await this.ask("  continue anyway? [y/N]: "))?.trim() ?? "")) {
+      if (!(await this.confirm("Continue anyway?", [], "Yes, continue", "No, stop"))) {
         this.print(c.dim("cancelled; nothing billed"))
         return false
       }
@@ -999,8 +1110,8 @@ export class Repl implements CommandHost {
     delete flags.model
     if (!(await this.preflight())) return
     if (kind === "video" && !flags.resume) {
-      const ok = await this.ask(c.yellow(`Render with ${model}? Video bills a flat price when the render starts. [y/N] `))
-      if (!/^y(es)?$/i.test(ok?.trim() ?? "")) return this.print(c.dim("cancelled; nothing billed"))
+      const ok = await this.confirm(`Render with ${model || "the default video model"}?`, [c.yellow("Video bills a flat price when the render starts.")], "Yes, render", "No, cancel")
+      if (!ok) return this.print(c.dim("cancelled; nothing billed"))
     }
     const label = model || "server default"
     const ctrl = new AbortController()

@@ -36,12 +36,21 @@ Files that often hold secrets (`.env`, `.env.*` except `.env.example`, `*.pem`, 
 ## Approvals
 
 ```
-  ? run: npm test  (runs a command)
-  allow? [y]es / [N]o / [a]lways bash(npm test):
+╭─ Run this command? ─────────────────────────────╮
+│ npm test                                        │
+│ runs a command                                  │
+│                                                 │
+│   1. Yes                                        │
+│   2. Yes, and don't ask again  bash(npm test)   │
+│ › 3. No                                         │
+╰─────────────────────────────────────────────────╯
+  ↑↓ select · enter confirm · 1-3 pick · esc no
 ```
 
+Pick with the arrow keys and Enter, press the option's number, or press `y`, `a` or `n`. Esc means no. With piped input or `--plain`, the same options are asked as a text question (`[y/a/N]`).
+
 - Edits show a diff and default to yes; shell commands default to no.
-- `a` (always) allows the shown rule for this session, then asks whether to save it to `.rapidcode/permissions.json`.
+- "Yes, and don't ask again" (`a`) allows the shown rule for this session, then asks whether to save it to `.rapidcode/permissions.json`.
 - No "always" is offered for compound commands (`a && b`) or command substitutions.
 - A denied call is reported to the model as denied, and it is told not to retry.
 

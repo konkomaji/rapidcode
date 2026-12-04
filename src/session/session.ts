@@ -62,7 +62,10 @@ export class Session {
 
   /** Messages for a chat request: the stable system prompt first, then the whole history. */
   messagesFor(system: string): Msg[] {
-    return [{ role: "system", content: system }, ...this.history]
+    // the model id goes last so the rest of the prompt stays byte-identical (provider caches are per model anyway)
+    const who = `
+The model answering right now is ${this.model.id}, served through Rapid Router. If asked which model you are, say that plainly: RapidCode is the terminal app, ${this.model.id} is the model. The user can switch with /model.`
+    return [{ role: "system", content: system + who }, ...this.history]
   }
 
   append(msgs: Msg[], model?: string): void {

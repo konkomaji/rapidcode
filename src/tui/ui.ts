@@ -12,7 +12,35 @@ export const c = {
   magenta: w(35, 39),
 }
 
-export const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+/**
+ * The legacy Windows console (cmd, PowerShell outside Windows Terminal) uses fonts such as Consolas or raster
+ * fonts that lack rounded corners and braille; there we draw with characters every console font has.
+ */
+export const legacyConsole =
+  process.platform === "win32" && !process.env.WT_SESSION && !process.env.TERM_PROGRAM && !process.env.ConEmuANSI && !/xterm|vt100/i.test(process.env.TERM ?? "")
+
+export const glyph = legacyConsole
+  ? { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "─", v: "│", sel: ">", ok: "√", no: "x", dot: "*" }
+  : { tl: "╭", tr: "╮", bl: "╰", br: "╯", h: "─", v: "│", sel: "›", ok: "✓", no: "✗", dot: "●" }
+
+export const frames = legacyConsole ? ["|", "/", "-", "\\"] : ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+
+/** A box around lines (which may hold colour codes), `width` columns wide including the border. */
+export function box(lines: string[], width: number, opts: { title?: string; colour?: (s: string) => string } = {}): string[] {
+  const col = opts.colour ?? ((s: string) => s)
+  const inner = Math.max(4, width - 4)
+  const title = opts.title ? ` ${truncWidth(opts.title, inner - 2)} ` : ""
+  const top = col(glyph.tl + glyph.h) + (title ? c.bold(title) : "") + col(glyph.h.repeat(Math.max(0, width - 3 - strWidth(title))) + glyph.tr)
+  const out = [top]
+  for (const l of lines) {
+    for (const row of l === "" ? [""] : wrapWidth(l, inner)) {
+      const pad = Math.max(0, inner - strWidth(stripAnsi(row)))
+      out.push(col(glyph.v) + " " + row + " ".repeat(pad) + " " + col(glyph.v))
+    }
+  }
+  out.push(col(glyph.bl + glyph.h.repeat(width - 2) + glyph.br))
+  return out
+}
 let sink: ((label: string) => () => void) | undefined
 /** Route spinners into the full interface (its activity line) instead of stderr. */
 export function setSpinnerSink(f: ((label: string) => () => void) | undefined): void {
@@ -143,3 +171,4 @@ export function wrapWidth(s: string, width: number): string[] {
   rows.push(row)
   return rows
 }
+

@@ -4,6 +4,18 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+- Full interface: approvals and yes/no questions open as a dialog box (arrows and Enter, number keys, letter keys, Esc for no) instead of a typed `[y/N]` answer; piped input and `--plain` keep a text question
+- Full interface: the session starts on a clear window with a boxed welcome panel (small RapidCode mark, model, folder, tools, tips); the input sits in a rounded box with a key-hint line under it
+- Esc reacts after 50 ms instead of 500 ms
+- The old Windows console (cmd without Windows Terminal) gets square corners and an ASCII spinner, which its fonts can show
+- The model is told which model it is, so "which model are you?" gets a straight answer; the base prompt asks for plain, answer-first replies
+
+### Added
+- Goodbye panel on exit: session cost, a link to star the project on GitHub (with the star count, fetched at most once a day; `RAPIDCODE_NO_STARS=1` turns it off) and a feedback link
+- Session rating on `/exit` (1 Bad, 2 Fine, 3 Good), saved only to `~/.rapidcode/feedback.jsonl`; `RAPIDCODE_NO_FEEDBACK=1` turns it off
+- `RAPIDCODE_KEYLOG`: records raw key input to a file for terminal debugging
+
 ### Security
 - Permission gate: an allowed command could carry a second command past the gate (backslash-escaped quotes, a carriage return that PowerShell reads as a new line, PowerShell `(...)` and `@(...)` subexpressions); one form also got past a deny rule. Every line break now separates commands; escapes, subexpressions, parentheses, unclosed quotes and file redirects make a command ask even when an allow rule matches; deny rules also match with quotes ignored. See [security review](docs/security/review-2026-12.md) R1, R2
 - Approval prompts and tool lines show line breaks as `⏎` and bidi controls as `[U+XXXX]`, so a command can't display as something else; escape sequences in tool arguments are no longer printed raw (R3, R4)

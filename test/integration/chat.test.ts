@@ -49,7 +49,8 @@ test("a streamed turn returns text, usage and provider, and records both message
   assert.deepEqual(body.stream_options, { include_usage: true })
   assert.deepEqual(body.transforms, ["middle-out"])
   assert.equal(body.messages[0].role, "system")
-  assert.equal(body.messages[0].content, SYSTEM_PROMPT)
+  assert.ok(body.messages[0].content.startsWith(SYSTEM_PROMPT))
+  assert.match(body.messages[0].content, /The model answering right now is mock\/a/)
   assert.equal(mock.chatRequests()[0].headers.authorization, "Bearer sk-rr-v1-testkey123456")
 })
 
@@ -63,7 +64,7 @@ test("switching chat model mid-conversation keeps history and the next reply com
   const second = mock.chatRequests()[1].body
   assert.equal(second.model, "mock/b")
   assert.deepEqual(
-    second.messages.map((m: any) => [m.role, m.content]),
+    second.messages.map((m: any) => [m.role, m.role === "system" ? m.content.slice(0, SYSTEM_PROMPT.length) : m.content]),
     [
       ["system", SYSTEM_PROMPT],
       ["user", "first"],

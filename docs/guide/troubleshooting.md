@@ -59,3 +59,19 @@ That is the `default` mode. Options: `/permissions acceptEdits` for edits; an `a
 ## Reporting a bug
 
 Open an issue at <https://github.com/konkomaji/rapidcode/issues> with the RapidCode version (`rapidcode --version`), OS, Node version, the error line with its request id, and steps to reproduce. Never paste your key; session files have keys redacted but check before sharing.
+
+## Arrow keys or Esc do nothing
+
+Esc reacts after about 50 ms. If keys still misbehave in your terminal, record what the terminal sends:
+
+```
+set RAPIDCODE_KEYLOG=1        (cmd)
+$env:RAPIDCODE_KEYLOG = "1"   (PowerShell)
+RAPIDCODE_KEYLOG=1 rapidcode  (bash, zsh)
+```
+
+Press the keys that fail, exit, and attach `~/.rapidcode/keylog.jsonl` to an issue. The log records everything you type, so do not type secrets while it is on. Set a file path instead of `1` to write elsewhere.
+
+## Boxes or the spinner show as `?` in cmd
+
+The old Windows console uses fonts without rounded corners or braille. RapidCode detects it (no `WT_SESSION`, `TERM_PROGRAM` or `TERM`) and draws square corners and an ASCII spinner. Windows Terminal shows the full set.

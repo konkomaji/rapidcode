@@ -236,7 +236,7 @@ test("REPL: approval prompt, diff, tool lines and /permissions", async () => {
   assert.match(text, /\? edit a\.txt/)
   assert.match(text, /- beta/)
   assert.match(text, /\+ omega/)
-  assert.match(text, /allow\? \[Y\]es \/ \[n\]o \/ \[a\]lways/)
+  assert.match(text, /Make this change\?  1\. Yes  2\. Yes, and don't ask again  3\. No  \[Y\/a\/n\]/)
   assert.match(text, /● edit a\.txt/)
   assert.match(text, /1 replacement/)
   assert.match(text, /done:1:Edited a\.txt/)

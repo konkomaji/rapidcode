@@ -57,9 +57,11 @@ test("prompt-cache friendly: every request starts with the previous request's ex
   for (let i = 1; i < reqs.length; i++) {
     const prev = reqs[i - 1].body
     const cur = reqs[i].body
-    const prefix = JSON.stringify(prev.messages).slice(0, -1)
-    assert.ok(JSON.stringify(cur.messages).startsWith(prefix), `request ${i + 1} does not extend request ${i}'s messages`)
-    assert.equal(JSON.stringify(cur.messages[0]), JSON.stringify(reqs[0].body.messages[0]), "system prompt changed")
+    // provider caches are per model: within one model the whole request is a prefix; across a switch the history is
+    const same = prev.model === cur.model
+    const prefix = JSON.stringify(same ? prev.messages : prev.messages.slice(1)).slice(0, -1)
+    assert.ok(JSON.stringify(same ? cur.messages : cur.messages.slice(1)).startsWith(prefix), `request ${i + 1} does not extend request ${i}'s messages`)
+    if (same) assert.equal(JSON.stringify(cur.messages[0]), JSON.stringify(prev.messages[0]), "system prompt changed")
     if (prev.tools && cur.tools) assert.equal(JSON.stringify(cur.tools), JSON.stringify(prev.tools), "tool definitions changed")
   }
 })

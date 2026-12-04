@@ -44,10 +44,14 @@ When the agent wants to edit a file or run a command, it asks first:
   ? edit src/api.ts  (file change)
     - const retries = 1
     + const retries = 3
-  allow? [Y]es / [n]o / [a]lways edit(src/api.ts):
+╭─ Make this change? ─────────────────────────────╮
+│ › 1. Yes                                        │
+│   2. Yes, and don't ask again  edit(src/api.ts) │
+│   3. No                                         │
+╰─────────────────────────────────────────────────╯
 ```
 
-Enter means yes for edits and no for shell commands. `a` allows the same narrow rule for the rest of the session and offers to save it. See [Tools and permissions](tools-and-permissions.md).
+Use the arrow keys and Enter, or press 1, 2 or 3. The selection starts on yes for edits and on no for shell commands; Esc means no. Option 2 allows the same narrow rule for the rest of the session and offers to save it. See [Tools and permissions](tools-and-permissions.md).
 
 ## 4. Switch model without losing the conversation
 

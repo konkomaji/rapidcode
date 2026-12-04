@@ -112,11 +112,14 @@ A mistyped command gets a suggestion: `unknown command /modle. Did you mean /mod
 | Left / Right, Home / End, Ctrl+A / Ctrl+E | move the cursor; with Ctrl or Alt, Left and Right move by word |
 | Ctrl+U / Ctrl+K / Ctrl+W | delete to the start of the line, to its end, or the word before the cursor |
 | Ctrl+L | clear the screen |
-| Esc | while a reply runs: stop it. Otherwise: close the `/` menu, or clear the input |
+| Esc | while a reply runs: stop it. In a dialog: answer no. Otherwise: close the `/` menu, or clear the input |
+| Up / Down, Enter, 1-9 in a dialog | choose an option and confirm it |
 | Ctrl+C while a reply or tool runs | abort it; the conversation stays valid |
 | Ctrl+C at an approval prompt | cancel the approval and the turn |
 | Ctrl+C at an empty prompt | press again within 2 seconds to exit |
 | Ctrl+D at an empty prompt | exit |
+
+On `/exit` after a few messages, RapidCode asks how the session went (1 Bad, 2 Fine, 3 Good, Esc skips). The answer is written to `~/.rapidcode/feedback.jsonl` on your computer only; nothing is sent. `RAPIDCODE_NO_FEEDBACK=1` turns the question off. The goodbye panel shows the session cost and links to star the project and report feedback; the star count comes from one request to api.github.com at most once a day (`RAPIDCODE_NO_STARS=1` turns it off).
 
 ## What a prompt does
 

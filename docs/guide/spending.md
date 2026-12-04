@@ -39,7 +39,7 @@ Without a session cap, RapidCode tells you once when the session passes $1.
 
 ### When a cost is unknown
 
-Some requests come back without a cost. If a cap is set, RapidCode then cannot know how close you are to it, so it asks `continue anyway? [y/N]` before spending more. Without an answer, or with no, it stops (fail closed).
+Some requests come back without a cost. If a cap is set, RapidCode then cannot know how close you are to it, so it asks "Continue anyway?" (Yes / No) before spending more. Without an answer, or with no, it stops (fail closed).
 
 ### `/cap`
 
