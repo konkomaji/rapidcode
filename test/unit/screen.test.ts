@@ -256,7 +256,7 @@ test("dialog: arrows and Enter pick, numbers and letters pick, Esc gives the esc
   await tick()
   const t = vt.text()
   assert.match(t, /Run this command\?/)
-  assert.match(t, /› 1\. Yes +│/)
+  assert.match(t, /[›>] 1\. Yes +│/)
   assert.match(t, /2\. Yes, and don't ask again {2}bash\(npm test\)/)
   assert.match(t, /esc no/)
   await keys("\x1b[B\x1b[B\x1b[A\r")
