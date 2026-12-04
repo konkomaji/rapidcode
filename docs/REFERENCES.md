@@ -63,7 +63,7 @@ RapidCode is an independent companion to [Rapid Router](https://rapidrouter.ai),
 
 ## Marks and logo
 
-"Rapid Router" and the Rapid Router logo are the property of Rapid Router. The README loads the logo from `https://rapidrouter.ai/logo-512.png` to identify the service RapidCode works with. It is not stored in this repository, does not imply endorsement, and is excluded from the MIT licence. If Rapid Router asks for the logo or wording to be changed or removed, we will do so promptly.
+"Rapid Router" and the Rapid Router logo are the property of Rapid Router. RapidCode does not use the Rapid Router logo: the README shows RapidCode's own mark (two chevrons, in `assets/`), and Rapid Router is named in text only, to describe compatibility. The name does not imply endorsement. If Rapid Router asks for the wording to be changed, we will do so promptly.
 
 Model and provider names (Anthropic, OpenAI, Google, Sarvam and others) belong to their owners and appear only to describe compatibility.
 

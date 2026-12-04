@@ -15,18 +15,24 @@ RapidCode has no runtime dependencies. Windows (PowerShell, Windows Terminal), m
 
 > **Use a capped key.** Give the key a monthly limit in the dashboard. RapidCode's own caps (`--max-cost`, see [Spending](spending.md)) run on your machine; the key limit is the stop that always holds.
 
-## Option A: install the command from GitHub
+## Install from a clone
 
 ```bash
-npm install -g github:konkomaji/rapidcode
+git clone https://github.com/konkomaji/rapidcode.git
+cd rapidcode
+npm ci
+npm run build
+npm install -g .
 rapidcode --version
 ```
 
-npm clones the repository, compiles it (the `prepare` script runs `tsc`) and puts two commands on your `PATH`: `rapidcode` and the short alias `rcode`.
+`npm install -g .` puts two commands on your `PATH`, `rapidcode` and the short alias `rcode`, linked to this folder. Keep the folder: the commands run from it.
 
-Update later with the same command. Remove with `npm uninstall -g rapidcode`.
+Update: `git pull`, then `npm ci` and `npm run build`. Remove: `npm uninstall -g rapidcode`.
 
-## Option B: from a clone (for development, or to pin a commit)
+> **Why not `npm install -g github:konkomaji/rapidcode`?** With npm 11 that fails with "tsc is not recognized": npm builds the package in a temporary copy without its dev tools. Use the steps above until RapidCode is on the npm registry.
+
+## For development
 
 ```bash
 git clone https://github.com/konkomaji/rapidcode.git

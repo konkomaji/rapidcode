@@ -18,6 +18,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 - Goodbye panel on exit: session cost, a link to star the project on GitHub (with the star count, fetched at most once a day; `RAPIDCODE_NO_STARS=1` turns it off) and a feedback link
+- README rewritten for first-time users: banner, badges, a 3-step install that works on npm 11, a screen preview, feature cards, FAQ and project status; the Rapid Router logo is no longer shown (RapidCode uses its own mark)
 - Session rating on `/exit` (1 Bad, 2 Fine, 3 Good), saved only to `~/.rapidcode/feedback.jsonl`; `RAPIDCODE_NO_FEEDBACK=1` turns it off
 - `RAPIDCODE_KEYLOG`: records raw key input to a file for terminal debugging
 

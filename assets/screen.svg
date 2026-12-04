@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" role="img" aria-labelledby="t d">
+  <title id="t">RapidCode in a terminal</title>
+  <desc id="d">A RapidCode session: the welcome panel, a request, the agent reading and updating a file with a numbered diff, the cost line, the input box and the status bar with the rupee balance.</desc>
+  <rect width="960" height="600" rx="14" fill="#0E0F0E"/>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="13.5" fill="none" stroke="#2A2C2A"/>
+  <path d="M14 0h932a14 14 0 0 1 14 14v26H0V14A14 14 0 0 1 14 0z" fill="#1A1C1A"/>
+  <text x="480" y="25" text-anchor="middle" font-family="ui-sans-serif, system-ui, 'Segoe UI', sans-serif" font-size="13" fill="#8C8F8A">rapidcode · ~/shop-api</text>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace" font-size="15" fill="#ECECEA">
+    <rect x="24" y="58" width="912" height="92" rx="8" fill="none" stroke="#42D392" stroke-opacity="0.7"/>
+    <path d="M46 76l8 8-8 8" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M58 76l8 8-8 8" fill="none" stroke="#42D392" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="88" y="86"><tspan font-weight="700">RapidCode</tspan></text>
+    <text x="88" y="106"><tspan fill="#8C8F8A">every model on Rapid Router, in your terminal · unofficial</tspan></text>
+    <text x="44" y="134"><tspan fill="#8C8F8A">model</tspan>   <tspan fill="#42D392">anthropic/claude-sonnet-5</tspan>   <tspan fill="#8C8F8A">folder</tspan>  ~/shop-api   <tspan fill="#8C8F8A">tools</tspan>  on · ask first</text>
+    <text x="24" y="182"><tspan fill="#8C8F8A">›</tspan> raise the retry count in src/api.ts to 3</text>
+    <text x="24" y="214"><tspan fill="#42D392">●</tspan> <tspan font-weight="700">Read</tspan><tspan fill="#8C8F8A">(</tspan>src/api.ts<tspan fill="#8C8F8A">)</tspan></text>
+    <text x="24" y="234" fill="#8C8F8A">  ⎿  42 lines</text>
+    <text x="24" y="262"><tspan fill="#42D392">●</tspan> <tspan font-weight="700">Update</tspan><tspan fill="#8C8F8A">(</tspan>src/api.ts<tspan fill="#8C8F8A">)</tspan></text>
+    <text x="24" y="282" fill="#8C8F8A">  ⎿  Updated src/api.ts with 1 addition and 1 removal</text>
+    <text x="60" y="304"><tspan fill="#8C8F8A">12   </tspan>const timeout = 5000</text>
+    <rect x="58" y="311" width="560" height="20" fill="#48161A"/>
+    <text x="60" y="326">13 - const retries = 1</text>
+    <rect x="58" y="331" width="560" height="20" fill="#123A26"/>
+    <text x="60" y="346">13 + const retries = 3</text>
+    <text x="60" y="368"><tspan fill="#8C8F8A">14   </tspan>export const client = createClient({ timeout, retries })</text>
+    <text x="24" y="400">Done. <tspan fill="#42D392">retries</tspan> is now 3; failed requests are tried three times</text>
+    <text x="24" y="420">before the error reaches the caller.</text>
+    <text x="24" y="446" fill="#8C8F8A">  1,204 in (980 cached) · 86 out · $0.0031 · 3 steps, 2 tool calls · session $0.0031</text>
+    <rect x="24" y="474" width="912" height="44" rx="8" fill="none" stroke="#3A3D3A"/>
+    <text x="44" y="501"><tspan fill="#42D392">›</tspan> <tspan fill="#6E716D">Ask anything, or type / for commands</tspan></text>
+    <text x="24" y="544" fill="#6E716D">  enter send · alt+enter new line · / commands · ↑ history · esc clear</text>
+    <text x="24" y="572">  <tspan fill="#42D392">anthropic/claude-sonnet-5</tspan> <tspan fill="#8C8F8A">· ask first ·</tspan> ₹1,234.50 <tspan fill="#8C8F8A">· session $0.0031 · ctx 4% · ~/shop-api</tspan></text>
+  </g>
+</svg>
