@@ -9,6 +9,10 @@
 
 ## Prompt and status
 
+In a terminal (the default) the interface is inline: finished output scrolls into the normal scrollback, and a live region pinned to the bottom holds the line being streamed, an activity line, the input box, the `/` menu and a status bar (`model · mode · ₹ balance ↓drop · session $ · ctx % · cwd`). There is no alternate screen. Everything written to stdout and stderr goes through the live region (`src/tui/screen.ts`). The balance is refetched after every billed request and every 60 s while idle. `--plain`, `RAPIDCODE_PLAIN`, `TERM=dumb` and non-TTY input or output use the one-line prompt below.
+
+Plain prompt:
+
 ```
 anthropic/claude-sonnet-5  $0.0123  ~/proj  >
 ```

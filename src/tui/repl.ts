@@ -9,7 +9,7 @@ import { isAbort } from "../core/errors.js"
 import { COMPACT_AT, estimateMessages, windowOf } from "../context/context.js"
 import { compactHistory, SYSTEM_PROMPT } from "../agent/turn.js"
 import { buildSystemPrompt, runAgentTurn, type AgentDeps, type AgentUI, type ApprovalAnswer, type ApprovalRequest } from "../agent/loop.js"
-import { commandNames, findCommand, parseSlash, suggest, type CommandHost } from "../commands/slash.js"
+import { COMMANDS, commandNames, findCommand, parseSlash, suggest, type CommandHost } from "../commands/slash.js"
 import {
   gateContext,
   loadPermissionState,
@@ -26,6 +26,7 @@ import { listSessions, loadSession, newSessionId, SessionStore, type SessionInfo
 import { ONE_SHOT, type MediaKind } from "../modalities/media.js"
 import type { RoutePrefs } from "../core/routing.js"
 import { explain } from "./errors.js"
+import { Screen, type LineSource } from "./screen.js"
 import { c, num, sanitize, shortCwd, spinner, usd } from "./ui.js"
 
 export interface ReplOptions {
@@ -64,10 +65,14 @@ export interface ReplOptions {
   prefs?: RoutePrefs
   /** Models /compare uses without --models (config compareModels). */
   compareModels?: string[]
+  /** Use plain readline even in a terminal (--plain, RAPIDCODE_PLAIN, TERM=dumb). */
+  plain?: boolean
+  /** How often the status bar refetches the balance while idle; 0 turns it off. */
+  balancePollMs?: number
 }
 
 /** Queue of input lines so piped input and interactive input behave the same. */
-class Lines {
+class Lines implements LineSource {
   private queue: string[] = []
   private waiters: ((s: string | null) => void)[] = []
   closed = false
@@ -105,14 +110,32 @@ class Lines {
   cancelPending(): void {
     for (const w of this.waiters.splice(0)) w(null)
   }
+
+  hasText(): boolean {
+    return Boolean(this.rl.line)
+  }
+
+  clearText(): void {
+    this.rl.write(null, { ctrl: true, name: "e" })
+    this.rl.write(null, { ctrl: true, name: "u" })
+  }
+
+  close(): void {
+    this.rl.close()
+  }
+
+  reprompt(): void {
+    this.rl.prompt()
+  }
 }
 
 export class Repl implements CommandHost {
   session: Session
   client: Client
   catalog: Entry[]
-  private rl: readline.Interface
-  private lines: Lines
+  private lines: LineSource
+  private screen?: Screen
+  private balanceTimer?: NodeJS.Timeout
   private out: Writable
   private busy?: AbortController
   private lastInterrupt = 0
@@ -140,7 +163,30 @@ export class Repl implements CommandHost {
     this.out = opts.output ?? process.stdout
     const input = opts.input ?? process.stdin
     const terminal = Boolean((input as NodeJS.ReadStream).isTTY && (this.out as NodeJS.WriteStream).isTTY)
-    this.rl = readline.createInterface({
+    if (terminal && !opts.plain && process.env.TERM !== "dumb") {
+      this.screen = new Screen({
+        input: input as NodeJS.ReadStream,
+        output: this.out as NodeJS.WriteStream,
+        status: () => this.statusLine(),
+        commands: () => COMMANDS.map((cmd) => ({ name: cmd.name, hint: cmd.summary })),
+        onInterrupt: () => this.interrupt(),
+        busy: () => Boolean(this.busy),
+        placeholder: "Ask anything · / for commands · Alt+Enter for a new line",
+      })
+      this.lines = this.screen
+    } else this.lines = this.plainInput(input, terminal)
+    opts.balance?.onChange(() => this.screen?.refresh())
+    opts.catalog.refreshing?.then(
+      (entries) => {
+        this.catalog = entries
+      },
+      () => {},
+    )
+  }
+
+  /** Plain readline: pipes, tests, basic terminals and --plain. */
+  private plainInput(input: Readable, terminal: boolean): LineSource {
+    const rl = readline.createInterface({
       input,
       output: this.out,
       terminal,
@@ -153,14 +199,9 @@ export class Repl implements CommandHost {
         return [hits, line]
       },
     })
-    this.lines = new Lines(this.rl, (t) => this.out.write(t), terminal)
-    this.rl.on("SIGINT", () => this.interrupt())
-    opts.catalog.refreshing?.then(
-      (entries) => {
-        this.catalog = entries
-      },
-      () => {},
-    )
+    const lines = new Lines(rl, (t) => this.out.write(t), terminal)
+    rl.on("SIGINT", () => this.interrupt())
+    return lines
   }
 
   // ---- CommandHost ----
@@ -323,6 +364,44 @@ export class Repl implements CommandHost {
     }
   }
 
+  private ctxCache?: { key: string; pct?: number }
+
+  /** Share of the model's window the history fills; recomputed only when history or model changes. */
+  private contextPct(): number | undefined {
+    const s = this.session
+    const key = `${s.model.id}:${s.history.length}:${s.compactions}`
+    if (this.ctxCache?.key !== key) {
+      const win = windowOf(s.model)
+      this.ctxCache = { key, pct: win ? estimateMessages(s.messagesFor(this.system)) / win : undefined }
+    }
+    return this.ctxCache.pct
+  }
+
+  /** The status bar under the input box: model, mode, live balance, session spend, context, cwd. */
+  statusLine(): string {
+    const s = this.session
+    const media = s.kind !== "chat"
+    const parts = [c.cyan(s.model.id) + (media ? c.magenta(` [${s.kind}]`) : "")]
+    if (!media && this.mode !== "default") parts.push(modeLabel(this.mode))
+    const b = this.opts.balance
+    if (b?.last) {
+      const inr = b.last.inr
+      const low = b.thresholdInr > 0 && inr < b.thresholdInr
+      const fmt = "₹" + inr.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      const drop = b.first !== undefined && b.first - inr >= 0.005 ? c.dim(` ↓₹${(b.first - inr).toFixed(2)}`) : ""
+      parts.push((low ? c.yellow(fmt + " low") : c.green(fmt)) + drop)
+    } else if (b) parts.push(c.dim("₹ …"))
+    parts.push(usd(s.totalCost))
+    const pct = media ? undefined : this.contextPct()
+    if (pct !== undefined) {
+      const t = `ctx ${Math.round(pct * 100)}%`
+      parts.push(pct >= COMPACT_AT * 0.75 ? c.yellow(t) : c.dim(t))
+    }
+    if (this.prefs.responseCacheTtl) parts.push(c.dim("cache on"))
+    parts.push(c.dim(shortCwd(this.opts.cwd)))
+    return parts.join(c.dim(" · "))
+  }
+
   private promptText(): string {
     const s = this.session
     const media = s.kind !== "chat"
@@ -337,24 +416,20 @@ export class Repl implements CommandHost {
       this.lines.cancelPending()
       return
     }
-    if (this.rl.line) {
-      this.rl.write(null, { ctrl: true, name: "e" })
-      this.rl.write(null, { ctrl: true, name: "u" })
-      return
-    }
+    if (this.lines.hasText()) return this.lines.clearText()
     const now = Date.now()
     if (now - this.lastInterrupt < 2000) {
-      this.out.write("\n")
-      this.rl.close()
+      if (!this.screen) this.out.write("\n")
+      this.lines.close()
       return
     }
     this.lastInterrupt = now
-    this.out.write(c.dim("\n(press Ctrl+C again to exit)\n"))
-    this.rl.prompt()
+    this.out.write(c.dim(this.screen ? "(press Ctrl+C again to exit)\n" : "\n(press Ctrl+C again to exit)\n"))
+    this.lines.reprompt()
   }
 
   private async readInput(): Promise<string | null> {
-    let line = await this.lines.next(this.promptText())
+    let line = await this.lines.next(this.promptText(), true)
     if (line === null) return null
     const parts: string[] = []
     while (line !== null && line.endsWith("\\")) {
@@ -381,6 +456,14 @@ export class Repl implements CommandHost {
   async loop(): Promise<number> {
     const onSig = () => this.interrupt()
     if (this.opts.processSigint) process.on("SIGINT", onSig)
+    this.screen?.start()
+    const poll = this.opts.balancePollMs ?? 60_000
+    if (this.screen && this.opts.balance && poll > 0) {
+      this.balanceTimer = setInterval(() => {
+        if (!this.busy) void this.opts.balance?.refresh()
+      }, poll)
+      this.balanceTimer.unref()
+    }
     try {
       await this.checkTrust()
       for (;;) {
@@ -388,20 +471,34 @@ export class Repl implements CommandHost {
         if (raw === null) break
         const text = raw.trim()
         if (!text) continue
-        if (text.startsWith("/") && !text.startsWith("//")) {
-          if ((await this.command(text)) === "exit") break
-          continue
+        const spent = this.session.totalCost
+        try {
+          if (text.startsWith("/") && !text.startsWith("//")) {
+            if ((await this.command(text)) === "exit") break
+            continue
+          }
+          const msg = text.startsWith("//") ? raw.trimStart().slice(1) : raw
+          if (this.session.kind === "chat") await this.chat(msg)
+          else await this.mediaPrompt(msg)
+        } finally {
+          if (this.screen && this.session.totalCost !== spent) this.refreshBalance()
         }
-        const msg = text.startsWith("//") ? raw.trimStart().slice(1) : raw
-        if (this.session.kind === "chat") await this.chat(msg)
-        else await this.mediaPrompt(msg)
       }
     } finally {
       if (this.opts.processSigint) process.off("SIGINT", onSig)
-      this.rl.close()
+      clearInterval(this.balanceTimer)
+      this.lines.close()
     }
     if (this.session.history.length && this.session.store) this.print(c.dim(`session saved (${usd(this.session.totalCost)}). Continue later with: rapidcode --continue`))
     return this.exitCode
+  }
+
+  /** Refetch the balance for the status bar now and once more shortly after (debits can land late). */
+  private refreshBalance(): void {
+    const b = this.opts.balance
+    if (!b) return
+    void b.refresh()
+    setTimeout(() => void b.refresh(), 4000).unref()
   }
 
   private spent() {

@@ -5,6 +5,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- Full terminal interface: input box pinned to the bottom with a live status bar (model, mode, ₹ balance and its drop this session, session spend, context use, folder); replies stream above it into normal scrollback; `/` opens a command menu; multi-line input with Alt+Enter, Ctrl+J or paste; type-ahead queues the next message; Esc stops a reply; word and line editing keys. `--plain` or `RAPIDCODE_PLAIN` keeps the one-line prompt
 - Efficiency (M5): `/compare [--models a,b,c] [--history] <prompt>` runs one prompt on 2 to 4 models through `/chat/fanout`, each answer with its cost; failures bill nothing; the list is remembered (`compareModels`)
 - `rapidcode batch submit|list|status|results|cancel` and `/batch` for the Batch API (JSONL or plain-text input, up to 500 requests, results saved under `rapidcode-output/`)
 - `/tier low|medium|high` and `--cost-tier` (config `costTier`) bias `rapidrouter/auto`; the reply line shows the router's bucket and choice

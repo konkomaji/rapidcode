@@ -27,5 +27,6 @@ For how RapidCode is built (architecture, Rapid Router contract, security model)
 | M3 money: budget caps, top-up wait, key management | done (live check against the real API still to do) |
 | M4 media: one-shot commands, image edit, video resume, voice | done (live smoke run still to do) |
 | M5 efficiency: `/compare`, batch, cache controls | done (live cache benchmark still to run) |
+| Full terminal interface: input box, live balance status bar, `/` menu | done (`--plain` keeps the old prompt) |
 | M6 project memory, custom commands, hooks | partly (session resume done) |
 | M7 headless `-p` and MCP | planned |

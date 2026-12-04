@@ -32,13 +32,28 @@ rapidcode [options]
 
 Codes 3 (permission denied, headless) and 5 (network failure) are reserved for M7.
 
-## The prompt line
+## The screen
+
+In a terminal, RapidCode shows an input box pinned to the bottom, with a status bar under it:
 
 ```
-anthropic/claude-sonnet-5  acceptEdits  $0.0123  ~/project >
+  ● Read src/api.ts
+  Retries now back off up to 8 s.
+  2,431 in (1,980 cached) · 212 out · $0.0009 · session $0.0123
+⠹ thinking · 3s · esc to stop
+────────────────────────────────────────────────────────────
+› fix the timeout in api.ts
+────────────────────────────────────────────────────────────
+  anthropic/claude-sonnet-5 · acceptEdits · ₹1,234.50 ↓₹2.40 · $0.0123 · ctx 18% · ~/project
 ```
 
-Model, permission mode (hidden when `default`), session spend, folder. With a media model the kind is shown: `google/gemini-2.5-flash-image [image] ◆`.
+- Replies stream above the box. Finished lines go into the terminal's normal scrollback, so scrolling, selecting and copying work as usual.
+- The status bar shows the model, the permission mode (hidden when `default`), your Rapid Router balance, how much it has dropped since the session started, the session's spend, how full the context window is, and the folder. With a media model the kind is shown: `google/gemini-2.5-flash-image [image]`.
+- The balance is fetched again after every request that costs money, and every minute while you are idle. It turns yellow below the low-balance threshold (see [Spending](spending.md)). `ctx` turns yellow from 60% of the window; older turns are summarised at 80%.
+- Typing `/` opens a menu of commands under the box. Up and Down choose, Tab completes, Enter runs the selected command.
+- You can type while a reply runs. Pressing Enter queues the message, and it is sent when the reply ends.
+
+`--plain` (or `RAPIDCODE_PLAIN=1`) switches back to a one-line prompt instead of the box: `anthropic/claude-sonnet-5  $0.0123  ~/project >`. RapidCode also uses the plain prompt when input or output is not a terminal, and when `TERM=dumb`.
 
 ## Slash commands
 
@@ -77,8 +92,14 @@ A mistyped command gets a suggestion: `unknown command /modle. Did you mean /mod
 | Input | Effect |
 | --- | --- |
 | line ending in `\` | continue on the next line; the message is sent when a line does not end in `\` |
+| Alt+Enter or Ctrl+J | new line inside the message |
+| pasted text | stays one message, line breaks included |
 | `//text` | send `/text` literally (a message that starts with a slash) |
-| Up / Down | walk earlier inputs in this session |
+| Up / Down | walk earlier inputs in this session (in the `/` menu: choose a command) |
+| Left / Right, Home / End, Ctrl+A / Ctrl+E | move the cursor; with Ctrl or Alt, Left and Right move by word |
+| Ctrl+U / Ctrl+K / Ctrl+W | delete to the start of the line, to its end, or the word before the cursor |
+| Ctrl+L | clear the screen |
+| Esc | while a reply runs: stop it. Otherwise: close the `/` menu, or clear the input |
 | Ctrl+C while a reply or tool runs | abort it; the conversation stays valid |
 | Ctrl+C at an approval prompt | cancel the approval and the turn |
 | Ctrl+C at an empty prompt | press again within 2 seconds to exit |

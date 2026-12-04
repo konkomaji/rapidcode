@@ -18,6 +18,7 @@ Keys are read only from the environment or the user config, never from project f
 | `RAPIDCODE_MAX_COST_USD` | default session spend cap in USD |
 | `RAPIDCODE_MAX_TURN_COST_USD` | default per-turn spend cap in USD |
 | `RAPIDCODE_NO_OPEN` | any value: do not open generated media files |
+| `RAPIDCODE_PLAIN` | any value: use the one-line prompt instead of the input box (same as `--plain`) |
 | `NO_COLOR` | any value: no colour |
 
 ## User config: `~/.rapidcode/config.json`

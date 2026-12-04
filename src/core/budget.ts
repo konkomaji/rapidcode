@@ -106,7 +106,10 @@ export class BudgetGuard {
  */
 export class BalanceWatch {
   last?: { inr: number; at: number }
+  /** First balance seen this session, for the drop shown in the status bar. */
+  first?: number
   private inflight?: Promise<void>
+  private listeners: (() => void)[] = []
   private warnedAt?: { inr: number; at: number }
 
   constructor(
@@ -123,13 +126,22 @@ export class BalanceWatch {
   refresh(): Promise<void> {
     this.inflight ??= this.fetchInr()
       .then((inr) => {
-        if (typeof inr === "number" && Number.isFinite(inr)) this.last = { inr, at: this.now() }
+        if (typeof inr === "number" && Number.isFinite(inr)) {
+          this.last = { inr, at: this.now() }
+          this.first ??= inr
+          for (const f of this.listeners) f()
+        }
       })
       .catch(() => {})
       .finally(() => {
         this.inflight = undefined
       })
     return this.inflight
+  }
+
+  /** Call `f` whenever a fetch brings a balance. */
+  onChange(f: () => void): void {
+    this.listeners.push(f)
   }
 
   /** Call before a turn. Starts a refresh when the value is stale; returns a warning at most every rewarnMs, or sooner when the balance halves. */

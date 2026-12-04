@@ -9,6 +9,7 @@ export interface Args {
   maxSteps?: number
   noTools?: boolean
   noOpen?: boolean
+  plain?: boolean
   costTier?: string
   route?: string
   maxCost?: string
@@ -55,6 +56,7 @@ export function parseArgs(argv: string[]): Args {
       a.maxSteps = n
     } else if (x === "--no-tools") a.noTools = true
     else if (x === "--no-open") a.noOpen = true
+    else if (x === "--plain") a.plain = true
     else if (is("--cost-tier")) {
       const v = val("--cost-tier")
       if (v !== undefined && !["low", "medium", "high"].includes(v.toLowerCase())) a.error = "--cost-tier must be low, medium or high"

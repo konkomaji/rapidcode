@@ -111,7 +111,7 @@ Type a request. The agent reads files on its own and asks before it edits a file
 | `/balance`, `/usage`, `/logs`, `/key`, `/request <id>`, `/export`, `/topup [--wait]` | account |
 | `/help`, `/exit` | |
 
-Options: `-m/--model`, `-c/--continue`, `--permission-mode`, `--dangerously-skip-permissions`, `--max-steps`, `--max-cost`, `--max-turn-cost`, `--no-tools`, `--no-open`, `--cost-tier`, `--route`, `-v`, `-h`. End a line with `\` to continue it. Ctrl+C aborts a reply; Ctrl+C twice or Ctrl+D exits.
+Options: `-m/--model`, `-c/--continue`, `--permission-mode`, `--dangerously-skip-permissions`, `--max-steps`, `--max-cost`, `--max-turn-cost`, `--no-tools`, `--no-open`, `--cost-tier`, `--route`, `--plain`, `-v`, `-h`. In a terminal, input sits in a box pinned to the bottom, with a live status bar: model, ₹ balance, session spend, context use. Alt+Enter or a trailing `\` adds a line, `/` opens the command menu, Esc or Ctrl+C stops a reply, Ctrl+C twice or Ctrl+D exits. `--plain` gives the classic one-line prompt.
 
 From the shell, with a management key: `rapidcode keys list|create|edit|limit|disable|enable|rotate|delete` and `rapidcode analytics`. `rapidcode request <id>` shows one request's cost, `rapidcode export` saves a usage CSV, and `rapidcode batch` queues bulk jobs. See [Keys, analytics, request details and usage export](docs/guide/account.md).
 

@@ -25,6 +25,7 @@ Options:
   --max-turn-cost <usd> spend cap for one turn (a message and its tool steps)
   --no-tools            chat only, no file or shell tools
   --no-open             save media without opening it in the OS viewer
+  --plain               classic line prompt instead of the full interface
   --cost-tier <t>       low | medium | high: bias of rapidrouter/auto
   --route <r>           price | throughput | latency: provider order
   -v, --version         print the version
@@ -38,6 +39,7 @@ Environment:
   RAPIDCODE_BASE_URL    API base (https only, or localhost)
   RAPIDCODE_MAX_COST_USD, RAPIDCODE_MAX_TURN_COST_USD   default caps
   RAPIDCODE_NO_OPEN     same as --no-open
+  RAPIDCODE_PLAIN       same as --plain
   NO_COLOR              disable colour
 
 In the session, /help lists commands. Switching model keeps the conversation.
@@ -208,6 +210,7 @@ async function main(): Promise<number> {
     prefs: { costTier: parseTier(args.costTier ?? cfg.costTier), sort: parseSort(args.route ?? cfg.providerSort) },
     compareModels: Array.isArray(cfg.compareModels) ? cfg.compareModels.filter((m): m is string => typeof m === "string") : undefined,
     openOutputs: args.noOpen || process.env.RAPIDCODE_NO_OPEN ? false : undefined,
+    plain: args.plain || Boolean(process.env.RAPIDCODE_PLAIN),
     balance: new BalanceWatch(async () => balanceInr(await client.data("/credits", undefined, "GET")), resolveLowBalance(cfg)),
   })
   repl.banner()

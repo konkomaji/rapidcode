@@ -12,8 +12,14 @@ export const c = {
   magenta: w(35, 39),
 }
 
-const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+export const frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+let sink: ((label: string) => () => void) | undefined
+/** Route spinners into the full interface (its activity line) instead of stderr. */
+export function setSpinnerSink(f: ((label: string) => () => void) | undefined): void {
+  sink = f
+}
 export function spinner(label: string): () => void {
+  if (sink) return sink(label)
   if (!process.stderr.isTTY) return () => {}
   let i = 0
   const t = setInterval(() => process.stderr.write(`\r${c.dim(frames[i++ % frames.length] + " " + label)}`), 90)
@@ -44,4 +50,80 @@ export function sanitize(s: string): string {
 export function shortCwd(cwd: string, homeDir = os.homedir()): string {
   if (homeDir && cwd.toLowerCase().startsWith(homeDir.toLowerCase())) return "~" + cwd.slice(homeDir.length).replace(/\\/g, "/")
   return cwd
+}
+
+const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g
+export const stripAnsi = (s: string) => s.replace(ANSI, "")
+
+/** Terminal columns one character takes: 0 for combining marks and format characters, 2 for wide CJK and emoji. */
+export function charWidth(ch: string): number {
+  const cp = ch.codePointAt(0) ?? 0
+  if (cp < 32 || (cp >= 0x7f && cp < 0xa0)) return 0
+  if (/^[\p{Mn}\p{Me}\p{Cf}]$/u.test(ch)) return 0
+  if (
+    (cp >= 0x1100 && cp <= 0x115f) ||
+    (cp >= 0x2e80 && cp <= 0xa4cf && cp !== 0x303f) ||
+    (cp >= 0xac00 && cp <= 0xd7a3) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0xfe30 && cp <= 0xfe4f) ||
+    (cp >= 0xff00 && cp <= 0xff60) ||
+    (cp >= 0xffe0 && cp <= 0xffe6) ||
+    (cp >= 0x1f300 && cp <= 0x1faff) ||
+    (cp >= 0x20000 && cp <= 0x3fffd)
+  )
+    return 2
+  return 1
+}
+
+/** Visible width of a string, ignoring colour codes. */
+export function strWidth(s: string): number {
+  let w = 0
+  for (const ch of stripAnsi(s)) w += charWidth(ch)
+  return w
+}
+
+/** Cut a (possibly coloured) string to at most `max` columns; colour codes are kept. */
+export function truncWidth(s: string, max: number, ellipsis = "…"): string {
+  if (strWidth(s) <= max) return s
+  let out = ""
+  let w = 0
+  const limit = max - strWidth(ellipsis)
+  for (const part of s.split(/(\x1b\[[0-9;?]*[A-Za-z])/)) {
+    if (part.startsWith("\x1b[")) {
+      out += part
+      continue
+    }
+    for (const ch of part) {
+      const cw = charWidth(ch)
+      if (w + cw > limit) return out + ellipsis + "\x1b[0m"
+      out += ch
+      w += cw
+    }
+  }
+  return out
+}
+
+/** Split a string into rows of at most `width` columns (colour codes do not count). */
+export function wrapWidth(s: string, width: number): string[] {
+  const rows: string[] = []
+  let row = ""
+  let w = 0
+  for (const part of s.split(/(\x1b\[[0-9;?]*[A-Za-z])/)) {
+    if (part.startsWith("\x1b[")) {
+      row += part
+      continue
+    }
+    for (const ch of part) {
+      const cw = charWidth(ch)
+      if (w + cw > width && w > 0) {
+        rows.push(row)
+        row = ""
+        w = 0
+      }
+      row += ch
+      w += cw
+    }
+  }
+  rows.push(row)
+  return rows
 }

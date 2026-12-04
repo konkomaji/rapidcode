@@ -139,6 +139,10 @@ Acceptance
 - On the benchmark script, a 30-turn task shows a cache hit ratio above 70 percent on Anthropic models
 - Compaction keeps a task completing on a model with a small window
 
+## Interface (added 2026-12-04)
+
+**Status:** implemented on `main`. Inline full interface in `src/tui/screen.ts`: live region with streamed line, activity line, input box, `/` menu and status bar (model, mode, live ₹ balance and session drop, session spend, context %, cwd); all stdout and stderr routed through it; multi-line input, paste, type-ahead, editing keys. Plain readline stays for pipes, tests, `TERM=dumb` and `--plain`. Tests in `test/unit/screen.test.ts` drive it through a small VT emulator. Open: manual QA in Windows Terminal, PowerShell, cmd.exe, macOS Terminal, iTerm2 and common Linux terminals (M9 matrix).
+
 ## M6. Project memory and customisation
 
 Deliverables
