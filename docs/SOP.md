@@ -161,6 +161,8 @@ Deliverables
 - MCP client over stdio so any MCP server adds tools; the permission gate applies to them
 - Plugin surface kept small and documented
 
+**Status:** done. `-p` with stdin, three output formats, exit codes 0/1/2/3/4/5/130 and `--allow` rules ([headless.md](guide/headless.md)); stdio MCP client with paged `tools/list`, cancellation, timeouts, Windows `.cmd` launchers, `mcp__server__tool` names through the gate, project `mcp.json` trust-gated, `/mcp` ([extending.md](guide/extending.md)); extension surface fixed by [ADR 0007](adr/0007-extension-surface.md). Remote (HTTP) MCP and MCP resources/prompts are not in scope.
+
 ## M8. Session-only control plane (depends on Rapid Router)
 
 Budgets, alerts, guardrails, teams, presets management, BYOK, audit and the key editor are session-authenticated today. Ship them behind the `AccountPort` interface as soon as Rapid Router offers a terminal-usable credential; until then the parity matrix defines the fallback (deep link to the dashboard section). See [11](blueprint/11-terminal-parity.md) and [upstream requests](blueprint/11-terminal-parity.md#upstream-requests).

@@ -14,6 +14,7 @@ With a chat model that supports tools, the agent works in the folder where you s
 | `bash` | exec | runs a command (PowerShell on Windows, `/bin/sh` elsewhere); 120 s timeout |
 | `todo` | read | the agent's visible task list |
 | `ask_user` | read | the agent asks you a question instead of guessing |
+| `mcp__<server>__<tool>` | exec | tools from MCP servers ([Extending](extending.md#mcp-servers)); ask in default and acceptEdits mode, blocked in plan mode |
 
 Tool output sent to the model is capped at 30,000 characters. `bash` runs without `RAPIDROUTER_API_KEY`, `RAPIDROUTER_MANAGEMENT_KEY` or any variable holding an `sk-rr-` value, so a command cannot read your key. Ctrl+C or the timeout kills the command and everything it started.
 
@@ -68,6 +69,8 @@ Rules live in two files with the same format:
 | `edit(src/app.ts)` | `edit_file` on that file only |
 | `read(.env*)` | a pattern without `/` matches the file name at any depth |
 | `bash` / `read` / ... | the whole kind |
+| `mcp__github` | every tool of the `github` MCP server |
+| `mcp__github__create_issue` | that one MCP tool |
 
 How a call is decided, first match wins:
 

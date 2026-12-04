@@ -36,6 +36,8 @@ export interface Tool {
   name: string
   description: string
   schema: JsonSchema
+  /** JSON Schema sent to the model as is (MCP tools); `schema` then only checks the basics. */
+  rawSchema?: Record<string, unknown>
   risk: Risk
   /** Files this call would touch, for workspace and rule checks. */
   paths?(args: Record<string, unknown>, cwd: string): string[]
@@ -109,5 +111,5 @@ export function validate(schema: JsonSchema, value: unknown, at = "arguments"): 
 export function toolDefinitions(tools: Tool[]): unknown[] {
   return [...tools]
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } }))
+    .map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.rawSchema ?? t.schema } }))
 }

@@ -55,8 +55,11 @@ function kindsOf(tool: string): string[] {
       return [tool, "write"]
     case "edit_file":
       return [tool, "edit", "write"]
-    default:
-      return [tool]
+    default: {
+      // MCP tools also answer to their server's name: mcp__github allows every tool of that server
+      const m = /^(mcp__[A-Za-z0-9_-]+?)__/.exec(tool)
+      return m ? [tool, m[1]] : [tool]
+    }
   }
 }
 
@@ -236,6 +239,7 @@ export function decide(input: GateInput, ctx: GateContext): Decision {
       if (!inside) return { action: "ask", reason: "outside the workspace" }
       return ctx.mode === "acceptEdits" ? { action: "allow", reason: "acceptEdits mode" } : { action: "ask", reason: "file change" }
     default:
+      if (input.tool.startsWith("mcp__")) return { action: "ask", reason: "MCP server tool" }
       return { action: "ask", reason: input.risk === "exec" ? "runs a command" : "network access" }
   }
 }
@@ -246,6 +250,7 @@ export function suggestRule(input: GateInput, root: string): string | undefined 
     const { parts, hasSubstitution } = splitCommand(String(input.args.command ?? ""))
     return parts.length === 1 && !hasSubstitution ? `bash(${parts[0]})` : undefined
   }
+  if (input.tool.startsWith("mcp__")) return input.tool
   if (!input.paths.length) return undefined
   const kind = input.tool === "edit_file" ? "edit" : input.tool === "write_file" ? "write" : input.risk === "read" ? "read" : input.tool
   const p = input.paths[0]

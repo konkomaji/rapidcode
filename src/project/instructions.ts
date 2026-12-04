@@ -1,6 +1,8 @@
 import fs from "node:fs"
 import path from "node:path"
 import { home } from "../core/config.js"
+import { buildSystemPrompt } from "../agent/loop.js"
+import { SYSTEM_PROMPT } from "../agent/turn.js"
 
 /** File names read as project instructions, in order of preference within one folder. */
 export const INSTRUCTION_NAMES = ["RAPIDCODE.md", "AGENTS.md"]
@@ -119,3 +121,12 @@ Explore first: read the README, the package or build manifest, CI config and a f
 - Things to avoid: generated files, secrets, slow or destructive commands
 
 Keep it under 120 lines. Only write what you verified in the files. If RAPIDCODE.md already exists, improve it instead of replacing what is still correct. Use write_file or edit_file for the file.`
+
+/** The full system prompt: base rules and environment, instruction files, SessionStart notes. */
+export function composeSystem(cwd: string, toolsOn: boolean, hookContext = ""): { system: string; files: InstructionFile[] } {
+  const files = loadInstructions(cwd)
+  const extra = [instructionsBlock(files, cwd)]
+  if (hookContext) extra.push(`Notes from the user's SessionStart hooks:\n${hookContext}`)
+  const system = toolsOn ? buildSystemPrompt({ cwd, toolsEnabled: true, extra }) : [SYSTEM_PROMPT, ...extra.filter(Boolean)].join("\n\n")
+  return { system, files }
+}

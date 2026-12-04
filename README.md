@@ -47,7 +47,7 @@ Rapid Router gives one key, one balance and 800+ models, billed in rupees with U
 | Money | live balance, per-turn cost, session cap, usage, logs, top-up |
 | Control plane | keys, limits and rotation with a management key; more as Rapid Router exposes it |
 | Efficiency | cache-friendly requests, compaction, auto router, free-tier aware |
-| Extensibility | project memory file, custom slash commands, MCP servers, headless mode |
+| Extensibility | project memory file, custom slash commands, hooks, MCP servers, headless `-p` for scripts and CI |
 
 What can be done from a terminal today, and what depends on Rapid Router, is tracked in [docs/blueprint/11-terminal-parity.md](docs/blueprint/11-terminal-parity.md).
 

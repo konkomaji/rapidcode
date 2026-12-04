@@ -10,6 +10,8 @@ export interface Args {
   noTools?: boolean
   noOpen?: boolean
   plain?: boolean
+  outputFormat?: string
+  allow?: string[]
   costTier?: string
   route?: string
   maxCost?: string
@@ -42,7 +44,20 @@ export function parseArgs(argv: string[]): Args {
     else if (is("-v", "--version")) a.version = true
     else if (is("-c", "--continue")) a.cont = true
     else if (is("-m", "--model")) a.model = val("--model")
-    else if (is("-p", "--print")) a.print = val("-p") ?? ""
+    else if (is("-p", "--print")) {
+      // the prompt may come from stdin instead: -p alone, or -p followed by another option
+      const eq = x.indexOf("=")
+      if (x.startsWith("--") && eq > 0) a.print = x.slice(eq + 1)
+      else if (argv[i + 1] === undefined || (argv[i + 1].startsWith("-") && argv[i + 1] !== "-")) a.print = ""
+      else a.print = argv[++i] === "-" ? "" : argv[i]
+    } else if (is("--output-format")) {
+      const v = val("--output-format")
+      if (v !== undefined && !["text", "json", "stream-json"].includes(v)) a.error = "--output-format must be text, json or stream-json"
+      a.outputFormat = v
+    } else if (is("--allow")) {
+      const v = val("--allow")
+      if (v !== undefined) (a.allow ??= []).push(v)
+    }
     else if (is("--permission-mode")) {
       const m = val("--permission-mode")
       const hit = MODES.find((k) => k.toLowerCase() === m?.toLowerCase())

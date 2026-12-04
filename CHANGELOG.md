@@ -5,6 +5,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- Headless mode (M7): `rapidcode -p "<prompt>"` runs one prompt and exits; piped stdin is added to the prompt (`-p` alone reads only stdin); `--output-format text|json|stream-json`; exit codes 0 done, 1 error, 2 usage, 3 a tool call denied, 4 spend cap, 5 API or network, 130 interrupted. See [Scripts and CI](docs/guide/headless.md)
+- `--allow <rule>` (repeatable) for `-p` runs, since nobody can approve: approvals are answered "no" with the rule that would allow it
+- MCP client (stdio): servers from config `mcpServers` and from `.rapidcode/mcp.json` (trust prompt per content) add tools named `mcp__<server>__<tool>`; every call goes through the permission gate; `mcp__<server>` rules allow a whole server; `/mcp` lists servers and tools. See [Extending](docs/guide/extending.md)
+- ADR 0007: extensions run out of process (MCP, commands, hooks); no in-process plugins
 - Project memory (M6): `RAPIDCODE.md` (or `AGENTS.md`) from the project root down to cwd, plus `~/.rapidcode/RAPIDCODE.md`, goes into the system prompt; `/init` has the model write it (`--template` for an outline); `/memory [add <note> | reload]`
 - Custom slash commands from `.rapidcode/commands/**/*.md` and `~/.rapidcode/commands/` with `$ARGUMENTS` and `$1`..`$9`, in `/help`, the `/` menu and suggestions
 - Hooks on `SessionStart`, `PreToolUse` (exit 2 blocks) and `PostToolUse` (exit 2 sends feedback to the model), from config `hooks` or `.rapidcode/hooks.json` (project file needs a trust prompt per content)

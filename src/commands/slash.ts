@@ -53,6 +53,8 @@ export interface CommandHost {
   customCommands(): CustomCommand[]
   /** Model in use before /preset switched to a preset, for /preset off. */
   presetFrom?: string
+  /** MCP servers and their tools. */
+  mcpLines(): string[]
 }
 
 const kb = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`)
@@ -473,6 +475,14 @@ export const COMMANDS: Command[] = [
             : `  preset ${slug} picks the model, sampling and routing; RapidCode's system prompt still applies. /preset off goes back`,
         ),
       )
+    },
+  },
+  {
+    name: "mcp",
+    usage: "/mcp",
+    summary: "MCP servers in this session and their tools",
+    run(h) {
+      for (const l of h.mcpLines()) h.print(l)
     },
   },
   {

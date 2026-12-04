@@ -19,7 +19,9 @@ rapidcode [options]
 | `-v, --version` | print the version |
 | `-h, --help` | print help |
 | `keys`, `analytics`, `request <id>`, `export` | account subcommands; see [Keys, analytics, requests, export](account.md) |
-| `-p "<prompt>"` | _(planned, M7)_ headless run; currently exits with code 2 |
+| `-p "<prompt>"` | one prompt, no questions, then exit; also reads stdin. See [Scripts and CI](headless.md) |
+| `--output-format <f>` | with `-p`: `text`, `json` or `stream-json` |
+| `--allow <rule>` | with `-p`: allow a tool call nobody can approve, for example `"bash(npm test)"` or `mcp__github`; repeatable |
 
 ### Exit codes
 
@@ -28,9 +30,12 @@ rapidcode [options]
 | 0 | normal exit |
 | 1 | unexpected runtime error |
 | 2 | usage error: unknown option, bad value, no API key in a non-interactive run, management key given, non-https base URL, a cap that is not a positive amount |
+| 3 | `-p` only: done, but a tool call was denied because nobody could approve it |
 | 4 | the last turn ended at a spend cap |
+| 5 | `-p` only: the Rapid Router API or the network failed |
+| 130 | `-p` only: interrupted with Ctrl+C |
 
-Codes 3 (permission denied, headless) and 5 (network failure) are reserved for M7.
+In `-p` runs, code 1 also covers a run that stopped early (step limit, repeated tool failures).
 
 ## The screen
 
@@ -76,6 +81,7 @@ In a terminal, RapidCode shows an input box pinned to the bottom, with a status 
 | `/init [--template]` | create `RAPIDCODE.md` for this project ([Project memory](project.md)) |
 | `/memory [add <note> \| reload]` | instruction files in use; add a note to `./RAPIDCODE.md` |
 | `/preset [slug [--keep-model] \| off]` | use a Rapid Router preset |
+| `/mcp` | MCP servers in this session and their tools ([Extending](extending.md)) |
 | `/<custom>` | your own commands from `.rapidcode/commands/*.md` ([Custom commands](project.md#custom-slash-commands)) |
 | `/permissions` | show mode and rules. Alias `/perm` |
 | `/permissions <mode>` | switch to `default`, `acceptEdits` or `plan` |

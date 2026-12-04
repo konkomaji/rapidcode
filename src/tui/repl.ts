@@ -29,7 +29,8 @@ import { ONE_SHOT, type MediaKind } from "../modalities/media.js"
 import type { RoutePrefs } from "../core/routing.js"
 import { explain } from "./errors.js"
 import { Screen, type LineSource } from "./screen.js"
-import { instructionsBlock, loadInstructions, type InstructionFile } from "../project/instructions.js"
+import { composeSystem, type InstructionFile } from "../project/instructions.js"
+import { connectAll, readProjectMcp, type McpClient, type McpServerConfig } from "../mcp/client.js"
 import { expandTemplate, loadCustomCommands, type CustomCommand } from "../project/commands.js"
 import { countHooks, HOOK_EVENTS, HookRunner, mergeHooks, readProjectHooks, type HookConfig } from "../hooks/hooks.js"
 import { c, num, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
@@ -78,6 +79,9 @@ export interface ReplOptions {
   hooks?: HookConfig
   /** Problems found in the user's hook config, shown at start. */
   hookErrors?: string[]
+  /** MCP servers from the user's config; project servers come from .rapidcode/mcp.json after a trust prompt. */
+  mcpServers?: Record<string, McpServerConfig>
+  mcpErrors?: string[]
 }
 
 /** Queue of input lines so piped input and interactive input behave the same. */
@@ -149,6 +153,7 @@ export class Repl implements CommandHost {
   private hookRunner?: HookRunner
   private custom: CustomCommand[] = []
   presetFrom?: string
+  private mcp: McpClient[] = []
   private balanceTimer?: NodeJS.Timeout
   private out: Writable
   private busy?: AbortController
@@ -257,12 +262,9 @@ export class Repl implements CommandHost {
 
   /** System prompt: base rules, environment, RAPIDCODE.md files, SessionStart hook output. Stable within a session so prompt caching holds. */
   private rebuildSystem(): void {
-    this.instructions = loadInstructions(this.opts.cwd)
-    const extra = [instructionsBlock(this.instructions, this.opts.cwd)]
-    if (this.hookContext) extra.push(`Notes from the user's SessionStart hooks:\n${this.hookContext}`)
-    this.system = this.tools.length
-      ? buildSystemPrompt({ cwd: this.opts.cwd, toolsEnabled: true, extra })
-      : [SYSTEM_PROMPT, ...extra.filter(Boolean)].join("\n\n")
+    const { system, files } = composeSystem(this.opts.cwd, this.tools.length > 0, this.hookContext)
+    this.system = system
+    this.instructions = files
   }
 
   private menuItems() {
@@ -308,6 +310,47 @@ export class Repl implements CommandHost {
       this.rebuildSystem()
       this.print(c.dim(`  SessionStart hooks added ${num(r.context.length)} characters of context`))
     }
+  }
+
+  /** Start MCP servers (user config, and the project's file once trusted) and add their tools. */
+  private async setupMcp(): Promise<void> {
+    if (!this.tools.length) return
+    for (const e of this.opts.mcpErrors ?? []) this.print(c.yellow(`  mcpServers in config.json: ${e}`))
+    const proj = readProjectMcp(this.opts.cwd)
+    for (const e of proj.errors) this.print(c.yellow(`  .rapidcode/mcp.json: ${e}`))
+    let project: Record<string, McpServerConfig> = {}
+    if (proj.raw !== undefined && Object.keys(proj.servers).length) {
+      if (contentTrusted(this.opts.cwd, "mcp", proj.raw)) project = proj.servers
+      else {
+        this.print(c.yellow("This project's .rapidcode/mcp.json wants to start MCP servers:"))
+        for (const [n, s] of Object.entries(proj.servers)) this.print(`  ${n}: ${sanitize([s.command, ...(s.args ?? [])].join(" "))}`)
+        const ans = await this.ask("Start these servers in this folder? [y/N] ")
+        if (/^y(es)?$/i.test(ans?.trim() ?? "")) {
+          trustContent(this.opts.cwd, "mcp", proj.raw)
+          project = proj.servers
+          this.print(c.dim("trusted; editing the file asks again"))
+        } else this.print(c.dim("project MCP servers ignored for this session"))
+      }
+    }
+    const servers = { ...this.opts.mcpServers, ...project }
+    if (!Object.values(servers).some((s) => !s.disabled)) return
+    const stop = spinner("starting MCP servers")
+    const r = await connectAll(servers, this.opts.cwd).finally(stop)
+    this.mcp = r.clients
+    for (const n of r.notes) this.print(c.yellow("  " + n))
+    if (r.tools.length) {
+      this.tools.push(...r.tools)
+      this.rebuildSystem()
+    }
+    if (r.clients.length) this.print(c.dim(`  MCP ${r.clients.map((m) => `${m.name} (${m.tools.length} tools)`).join(", ")}`))
+  }
+
+  mcpLines(): string[] {
+    if (!this.mcp.length) return ["no MCP servers running. Add them under mcpServers in ~/.rapidcode/config.json or in .rapidcode/mcp.json"]
+    return this.mcp.flatMap((m) => [
+      `  ${m.name.padEnd(16)} ${m.closed ? c.red("stopped") : c.green("running")}  ${m.tools.length} tools  ${c.dim(m.config.source)}`,
+      ...m.tools.map((t) => c.dim(`    ${t.name}${t.description ? "  " + t.description.replace(/\s+/g, " ").slice(0, 70) : ""}`)),
+    ])
   }
 
   switchModel(e: Entry): void {
@@ -570,6 +613,7 @@ export class Repl implements CommandHost {
     try {
       await this.checkTrust()
       await this.setupHooks()
+      await this.setupMcp()
       for (;;) {
         const raw = await this.readInput()
         if (raw === null) break
@@ -591,6 +635,7 @@ export class Repl implements CommandHost {
     } finally {
       if (this.opts.processSigint) process.off("SIGINT", onSig)
       clearInterval(this.balanceTimer)
+      for (const m of this.mcp) m.close()
       this.lines.close()
     }
     if (this.session.history.length && this.session.store) this.print(c.dim(`session saved (${usd(this.session.totalCost)}). Continue later with: rapidcode --continue`))

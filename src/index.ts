@@ -13,7 +13,7 @@ Usage:
   rapidcode request <id>        cost and tokens of one request
   rapidcode export [opts]       usage CSV for accounting (--days, --from/--to, --out)
   rapidcode batch <command>     bulk chat completions via the Batch API
-  rapidcode -p "<prompt>"       one-shot headless run          (milestone M7)
+  rapidcode -p "<prompt>"       one prompt, no questions; output on stdout (also reads stdin)
 
 Options:
   -m, --model <id>      start with this model (any kind)
@@ -29,6 +29,8 @@ Options:
   --plain               classic line prompt instead of the full interface
   --cost-tier <t>       low | medium | high: bias of rapidrouter/auto
   --route <r>           price | throughput | latency: provider order
+  --output-format <f>   with -p: text | json | stream-json
+  --allow <rule>        with -p: allow a tool call nobody can approve, e.g. "bash(npm test)", "edit", "mcp__github" (repeatable)
   -v, --version         print the version
   -h, --help            print this help
 
@@ -42,6 +44,8 @@ Environment:
   RAPIDCODE_NO_OPEN     same as --no-open
   RAPIDCODE_PLAIN       same as --plain
   NO_COLOR              disable colour
+
+Exit codes: 0 done, 1 error, 2 usage, 3 a tool call was denied (-p), 4 spend cap, 5 API or network, 130 interrupted
 
 In the session, /help lists commands. Switching model keeps the conversation.
 Exit codes: 0 ok, 1 runtime error, 2 usage error, 4 the session ended at a spend cap.
@@ -121,8 +125,9 @@ async function main(): Promise<number> {
     console.log(HELP)
     return 0
   }
-  if (args.print !== undefined) {
-    process.stderr.write("Headless mode (-p) arrives in milestone M7. See docs/SOP.md.\n")
+  const headless = args.print !== undefined
+  if (!headless && (args.outputFormat || args.allow)) {
+    process.stderr.write("--output-format and --allow apply to -p runs only\n")
     return 2
   }
 
@@ -152,7 +157,7 @@ async function main(): Promise<number> {
   }
   let key = resolveKey(cfg)
   if (!key) {
-    if (!process.stdin.isTTY) {
+    if (!process.stdin.isTTY || headless) {
       process.stderr.write("No API key. Set RAPIDROUTER_API_KEY (a runtime key, sk-rr-v1-...).\n")
       return 2
     }
@@ -165,7 +170,7 @@ async function main(): Promise<number> {
     return 2
   }
 
-  const stop = spinner("loading model catalog")
+  const stop = headless ? () => {} : spinner("loading model catalog")
   const catalog = await getCatalog({ base })
   stop()
   const notes: string[] = []
@@ -191,6 +196,49 @@ async function main(): Promise<number> {
   if (budget.active) notes.push(budget.describe().map((l) => l.trim().replace(/\s+/g, " ")).join(" · "))
   const { parseTier, parseSort } = await import("./core/routing.js")
   const userHooks = parseHooks(cfg.hooks, "user")
+  const { parseMcpServers } = await import("./mcp/client.js")
+  const userMcp = parseMcpServers(cfg.mcpServers, "user")
+  const mode = args.yolo ? "yolo" : ((args.permissionMode ?? (["default", "acceptEdits", "plan"].includes(String(cfg.permissionMode)) ? cfg.permissionMode : "default")) as "default" | "acceptEdits" | "plan")
+  const prefs = { costTier: parseTier(args.costTier ?? cfg.costTier), sort: parseSort(args.route ?? cfg.providerSort) }
+
+  if (headless) {
+    const { runHeadless, EXIT } = await import("./headless.js")
+    let piped = ""
+    if (!process.stdin.isTTY) {
+      const chunks: Buffer[] = []
+      let size = 0
+      for await (const ch of process.stdin) {
+        chunks.push(ch as Buffer)
+        size += (ch as Buffer).length
+        if (size > 5_000_000) {
+          process.stderr.write("stdin is over 5 MB; send a smaller input\n")
+          return EXIT.usage
+        }
+      }
+      piped = Buffer.concat(chunks).toString("utf8").trim()
+    }
+    for (const e of [...userHooks.errors.map((x) => "hooks: " + x), ...userMcp.errors.map((x) => "mcpServers: " + x)]) process.stderr.write(`config.json ${e}\n`)
+    const ctrl = new AbortController()
+    process.once("SIGINT", () => ctrl.abort())
+    return runHeadless([args.print, piped].filter(Boolean).join("\n\n"), {
+      client,
+      session,
+      cwd,
+      tools: args.noTools ? [] : builtinTools(),
+      mode,
+      allow: args.allow ?? [],
+      budget,
+      prefs,
+      maxSteps: args.maxSteps,
+      compactModel: cfg.compactModel,
+      format: (args.outputFormat ?? "text") as "text" | "json" | "stream-json",
+      hooks: userHooks.hooks,
+      mcpServers: userMcp.servers,
+      out: process.stdout,
+      err: process.stderr,
+      signal: ctrl.signal,
+    })
+  }
   const repl = new Repl({
     client,
     session,
@@ -204,17 +252,19 @@ async function main(): Promise<number> {
     version: VERSION,
     notes,
     tools: args.noTools ? [] : builtinTools(),
-    mode: args.yolo ? "yolo" : ((args.permissionMode ?? (["default", "acceptEdits", "plan"].includes(String(cfg.permissionMode)) ? cfg.permissionMode : "default")) as "default" | "acceptEdits" | "plan"),
+    mode,
     allowYolo: Boolean(args.yolo),
     maxSteps: args.maxSteps,
     budget,
     mediaDefaults: { ...cfg.defaults },
-    prefs: { costTier: parseTier(args.costTier ?? cfg.costTier), sort: parseSort(args.route ?? cfg.providerSort) },
+    prefs,
     compareModels: Array.isArray(cfg.compareModels) ? cfg.compareModels.filter((m): m is string => typeof m === "string") : undefined,
     openOutputs: args.noOpen || process.env.RAPIDCODE_NO_OPEN ? false : undefined,
     plain: args.plain || Boolean(process.env.RAPIDCODE_PLAIN),
     hooks: userHooks.hooks,
     hookErrors: userHooks.errors,
+    mcpServers: userMcp.servers,
+    mcpErrors: userMcp.errors,
     balance: new BalanceWatch(async () => balanceInr(await client.data("/credits", undefined, "GET")), resolveLowBalance(cfg)),
   })
   repl.banner()

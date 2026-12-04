@@ -68,7 +68,9 @@ rapidcode sessions list|purge
 
 Common flags: `-m/--model`, `--max-cost`, `--max-steps`, `--permission-mode`, `--dangerously-skip-permissions`, `--continue`, `--output-format text|json|stream-json`, `--no-open`, `--debug`.
 
-Exit codes: 0 success, 1 runtime error, 2 usage error, 3 permission denied in headless mode, 4 budget stop, 5 network or API failure.
+Exit codes: 0 success, 1 runtime error, 2 usage error, 3 permission denied in headless mode, 4 budget stop, 5 network or API failure, 130 interrupted.
+
+Headless (`-p`): approvals are answered "no" and the run exits 3; `--allow <rule>` (repeatable) and `--permission-mode acceptEdits` widen what runs. `text` streams the reply to stdout and progress to stderr; `json` prints one result object; `stream-json` prints JSONL events (`start`, `step`, `text`, `reasoning`, `tool_start`, `tool_end`, `denied`, `notice`, `result`). Project hooks and MCP servers run only if already trusted. Shapes in [guide/headless.md](../guide/headless.md).
 
 ## Input handling
 

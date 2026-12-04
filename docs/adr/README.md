@@ -10,6 +10,7 @@ An ADR captures one decision: the context, the choice, the alternatives and the 
 | [0004](0004-permission-gate-outside-the-model.md) | Permission gate independent of the model | Accepted |
 | [0005](0005-model-kind-drives-mode.md) | The model's kind drives the session mode | Accepted |
 | [0006](0006-account-port-and-deep-link-fallback.md) | AccountPort with a deep-link fallback for session-only features | Accepted |
+| [0007](0007-extension-surface.md) | Extensions run out of process: MCP, commands and hooks | Accepted |
 
 ## Template
 
