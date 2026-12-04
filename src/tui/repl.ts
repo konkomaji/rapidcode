@@ -24,6 +24,7 @@ import type { TodoItem, Tool } from "../tools/registry.js"
 import { Session } from "../session/session.js"
 import { listSessions, loadSession, newSessionId, SessionStore, type SessionInfo } from "../session/store.js"
 import { ONE_SHOT, type MediaKind } from "../modalities/media.js"
+import type { RoutePrefs } from "../core/routing.js"
 import { explain } from "./errors.js"
 import { c, num, sanitize, shortCwd, spinner, usd } from "./ui.js"
 
@@ -59,6 +60,10 @@ export interface ReplOptions {
   openOutputs?: boolean
   /** Video poll interval; tests shorten it. */
   mediaPollMs?: number
+  /** Starting routing and response-cache preferences. */
+  prefs?: RoutePrefs
+  /** Models /compare uses without --models (config compareModels). */
+  compareModels?: string[]
 }
 
 /** Queue of input lines so piped input and interactive input behave the same. */
@@ -117,6 +122,7 @@ export class Repl implements CommandHost {
   private tools: Tool[]
   private system: string
   budget: BudgetGuard
+  prefs: RoutePrefs
   /** 4 when the last turn ended at a spend cap (exit code for scripts). */
   private exitCode = 0
 
@@ -126,6 +132,7 @@ export class Repl implements CommandHost {
     this.catalog = opts.catalog.entries
     this.tools = opts.tools ?? []
     this.budget = opts.budget ?? new BudgetGuard()
+    this.prefs = { ...opts.prefs }
     void opts.balance?.refresh()
     this.mode = opts.mode ?? "default"
     this.perms = loadPermissionState(opts.cwd)
@@ -312,6 +319,7 @@ export class Repl implements CommandHost {
       budget: this.budget,
       gate: () => gateContext(this.perms, this.mode, this.opts.cwd, this.sessionAllow),
       onAlwaysRule: (rule) => this.rememberRule(rule),
+      prefs: () => this.prefs,
     }
   }
 
@@ -564,7 +572,9 @@ export class Repl implements CommandHost {
     } else parts.push("usage not reported")
     if (steps > 1 || toolCalls) parts.push(`${steps} steps, ${toolCalls} tool calls`)
     parts.push(`session ${usd(this.session.totalCost)}`)
-    if (r?.autoChosen) parts.push(`auto -> ${r.autoChosen}`)
+    if (r?.autoChosen) parts.push(`auto${r.autoBucket ? ` (${r.autoBucket}${this.prefs.costTier ? ", " + this.prefs.costTier : ""})` : ""} -> ${r.autoChosen}`)
+    if (r?.cacheStatus === "hit" || r?.cacheStatus === "hit-hangup") parts.push(c.green("response cache hit, billed $0"))
+    else if (r?.cacheStatus === "miss") parts.push("response cache miss, stored")
     if (r?.provider) parts.push(`via ${r.provider}`)
     const out = ["  " + c.dim(parts.join(" · "))]
     if (r?.finish === "length") out.push(c.yellow("  the reply stopped at the output token limit"))
@@ -634,6 +644,97 @@ export class Repl implements CommandHost {
     return id
   }
 
+  /** Low-balance warning and spend-cap check before a one-off billable request. False when it must not be sent. */
+  private async preflight(): Promise<boolean> {
+    this.balanceWarning()
+    const v = this.budget.check(this.spent())
+    if (v.action === "stop") {
+      this.exitCode = 4
+      this.print(c.yellow(`not sent: ${v.message}`))
+      return false
+    }
+    if (v.action === "ask") {
+      this.print(c.yellow("  " + v.message))
+      if (!/^y(es)?$/i.test((await this.ask("  continue anyway? [y/N]: "))?.trim() ?? "")) {
+        this.print(c.dim("cancelled; nothing billed"))
+        return false
+      }
+      this.budget.acceptUnpriced(this.session.unpriced)
+    }
+    for (const n of v.action === "ok" ? v.notices : []) this.print(c.yellow("  " + n))
+    return true
+  }
+
+  /** /compare: one prompt on 2 to 4 chat models at once through /chat/fanout, each billed on its own. */
+  async compare(args: string): Promise<void> {
+    const s = this.session
+    const { splitFlags } = await import("../modalities/media.js")
+    let flags: Record<string, string | true>
+    let prompt: string
+    try {
+      ;({ flags, rest: prompt } = splitFlags(args, ["history"]))
+    } catch (e) {
+      return this.print(c.red((e as Error).message))
+    }
+    for (const k of Object.keys(flags)) if (k !== "models" && k !== "history") return this.print(c.red(`unknown option --${k} for /compare (allowed: --models, --history)`))
+    if (!prompt) return this.print(c.red("usage: /compare [--models a,b,c] [--history] <prompt>"))
+    const wanted = typeof flags.models === "string" ? flags.models.split(",").map((x) => x.trim()).filter(Boolean) : (this.opts.compareModels ?? [])
+    if (wanted.length < 2 || wanted.length > 4) return this.print(c.red("pass 2 to 4 models: /compare --models a,b,c <prompt>  (the list is remembered)"))
+    const chat = this.catalog.filter((e) => e.kind === "chat")
+    const ids: string[] = []
+    for (const w of wanted) {
+      const exact = findExact(chat, w)
+      const hits = exact ? [exact] : search(chat, w)
+      if (hits.length !== 1) {
+        if (/^[\w.-]+\/[\w.:/-]+$/.test(w)) ids.push(w)
+        else return this.print(c.red(hits.length ? `"${w}" matches ${hits.length} models; use the full id` : `no chat model matches "${w}"`))
+      } else ids.push(hits[0].id)
+    }
+    if (typeof flags.models === "string") {
+      this.opts.compareModels = ids
+      if (this.opts.persistModel) {
+        try {
+          updateConfig({ compareModels: ids })
+        } catch {
+          /* convenience */
+        }
+      }
+    }
+    if (!(await this.preflight())) return
+    const user = { role: "user" as const, content: prompt }
+    const messages = flags.history ? [...s.messagesFor(this.system), user] : [user]
+    const { routeExtra } = await import("../core/routing.js")
+    const body = { ...routeExtra(ids.find((i) => i.endsWith("/auto")) ?? "", this.prefs), models: ids, messages, transforms: ["middle-out"] }
+    const d = await this.run(`asking ${ids.length} models`, (signal) => this.client.data("/chat/fanout", body, "POST", signal))
+    if (!d) return
+    const results: any[] = Array.isArray(d?.results) ? d.results : []
+    const notes: string[] = []
+    let total = 0
+    results.forEach((r, i) => {
+      const id = String(r?.model ?? ids[i])
+      const b = r?.body ?? {}
+      const ok = typeof r?.status === "number" ? r.status < 400 : !b.error
+      if (!ok) {
+        const msg = String(b?.error?.message ?? b?.error ?? `HTTP ${r?.status}`)
+        this.print(c.bold(`── ${i + 1}  ${id}`) + "  " + c.red(`${r?.status ?? ""} ${sanitize(msg)}`) + c.dim(" · nothing billed"))
+        notes.push(`${i + 1}. ${id}: failed (${msg.slice(0, 200)})`)
+        return
+      }
+      const u = b.usage ?? {}
+      const rec = s.addUsage(`${id} · compare`, "chat", u)
+      total += rec.cost
+      const text = String(b.choices?.[0]?.message?.content ?? "")
+      const meta = [`${num(u.prompt_tokens ?? 0)} in`, `${num(u.completion_tokens ?? 0)} out`, typeof u.cost === "number" ? usd(rec.cost) : "cost not reported", b.provider ? `via ${b.provider}` : ""].filter(Boolean).join(" · ")
+      this.print(c.bold(`── ${i + 1}  ${id}`) + "  " + c.dim(meta))
+      this.print(sanitize(text) || c.dim("(empty reply)"))
+      this.print("")
+      notes.push(`${i + 1}. ${id}:\n${text.length > 2000 ? text.slice(0, 2000) + " [...]" : text}`)
+    })
+    s.append([{ role: "user", content: `[compare request to ${ids.join(", ")}] ${prompt}` }, { role: "assistant", content: `[compare results]\n${notes.join("\n\n")}` }], "compare")
+    this.exitCode = 0
+    this.print("  " + c.dim(`compare · ${usd(total)} · session ${usd(s.totalCost)} · answers noted in history`))
+  }
+
   /** Budget check, video confirmation, the request, then ledger and a short note in the shared history. */
   private async runMedia(kind: MediaKind, model: string, line: string): Promise<void> {
     const s = this.session
@@ -647,18 +748,7 @@ export class Repl implements CommandHost {
       return this.print(c.red((e as Error).message))
     }
     delete flags.model
-    this.balanceWarning()
-    const v = this.budget.check(this.spent())
-    if (v.action === "stop") {
-      this.exitCode = 4
-      return this.print(c.yellow(`not sent: ${v.message}`))
-    }
-    if (v.action === "ask") {
-      this.print(c.yellow("  " + v.message))
-      if (!/^y(es)?$/i.test((await this.ask("  continue anyway? [y/N]: "))?.trim() ?? "")) return this.print(c.dim("cancelled; nothing billed"))
-      this.budget.acceptUnpriced(s.unpriced)
-    }
-    for (const n of v.action === "ok" ? v.notices : []) this.print(c.yellow("  " + n))
+    if (!(await this.preflight())) return
     if (kind === "video" && !flags.resume) {
       const ok = await this.ask(c.yellow(`Render with ${model}? Video bills a flat price when the render starts. [y/N] `))
       if (!/^y(es)?$/i.test(ok?.trim() ?? "")) return this.print(c.dim("cancelled; nothing billed"))

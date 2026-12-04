@@ -48,9 +48,12 @@ Model, permission mode (hidden when `default`), session spend, folder. With a me
 | `/model [query]` | search and switch model (chat or media). Exact id switches at once; one match switches; several matches show a numbered list. Alias `/m` |
 | `/models [kind\|query] [--refresh]` | list the catalog; kinds are `chat`, `image`, `tts`, `stt`, `translate`, `video`. `--refresh` re-downloads it |
 | `/chat` | return to the last chat model |
-| `/context` | message count, token estimate and a meter against the model's window |
+| `/context [--exact]` | message count, token estimate and a meter against the model's window; `--exact` counts with `/tokenize` (free) |
 | `/compact [focus]` | summarise older turns now; optional focus text tells the summariser what to keep |
-| `/cost` | spend by model, with cached tokens and cache savings |
+| `/cost` | spend by model, with cached tokens, cache savings and the prompt-cache hit rate |
+| `/compare [--models a,b,c] [--history] <prompt>` | one prompt on 2 to 4 models side by side, with each answer's cost |
+| `/tier`, `/route`, `/cache` | auto-router cost tier, provider order, response cache; see [Saving tokens, time and money](efficiency.md) |
+| `/batch ...` | bulk work through the Batch API |
 | `/cap [usd\|off]`, `/cap turn [usd\|off]` | show or set the session and per-turn spend caps |
 | `/clear` | start a new conversation; the old one stays available with `/resume` |
 | `/clear --purge` | start a new conversation and delete the old session file |

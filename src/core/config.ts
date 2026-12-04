@@ -30,6 +30,12 @@ export interface Config {
   maxTurnCost?: number
   /** Warn before a turn when the balance is under this many rupees; 0 turns it off. Default 100. */
   lowBalanceInr?: number
+  /** rapidrouter/auto bias: low, medium or high. */
+  costTier?: string
+  /** Provider order: price, throughput or latency. */
+  providerSort?: string
+  /** Models /compare uses when --models is not given. */
+  compareModels?: string[]
   [k: string]: unknown
 }
 

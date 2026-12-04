@@ -1,6 +1,7 @@
 import { Client, StreamAborted, type ChatResult } from "../core/api.js"
 import type { Msg } from "../core/sse.js"
 import { estimateMessages, needsCompaction, splitForCompaction, summaryMessages, summaryRequest, windowOf } from "../context/context.js"
+import { routeExtra, routeHeaders, type RoutePrefs } from "../core/routing.js"
 import type { Session } from "../session/session.js"
 
 /** Stable system prompt: first in every request and never edited, so provider prompt caches keep hitting. */
@@ -17,6 +18,8 @@ export interface TurnDeps {
   compactModel?: string
   /** System prompt; defaults to SYSTEM_PROMPT. Must stay the same for the whole session. */
   system?: string
+  /** Routing and response-cache preferences, read on every request. */
+  prefs?: () => RoutePrefs
 }
 
 export interface TurnOutcome {
@@ -34,9 +37,13 @@ export async function runChatTurn(
   const user: Msg = { role: "user", content: input }
   const model = session.model.id
   try {
+    const prefs = deps.prefs?.()
     const result = await client.chatStream({
       model,
       messages: [...session.messagesFor(deps.system ?? SYSTEM_PROMPT), user],
+      extra: routeExtra(model, prefs),
+      headers: routeHeaders(prefs),
+      stream: prefs?.responseCacheTtl ? false : undefined,
       signal: cb.signal,
       onText: cb.onText,
       onReasoning: cb.onReasoning,

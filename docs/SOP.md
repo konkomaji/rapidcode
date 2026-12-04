@@ -124,6 +124,8 @@ Tests: mock-server tests for each endpoint, magic-byte sniffing tests, path-sani
 
 **Goal:** match the best terminal agents on tokens per task.
 
+**Status:** implemented on `main`. Prompt-cache-friendly requests (tested: each request extends the previous one byte for byte, system prompt and tools unchanged), cached tokens, savings and hit rate shown; compaction, `/context [--exact]`, middle-out; `rapidrouter/auto` with `/tier` and `--cost-tier`; `/route`; `/compare` via `/chat/fanout`; `rapidcode batch` and `/batch`; response cache `/cache`. Tests in `test/integration/efficiency.test.ts` and `test/unit/routing.test.ts`; small-window compaction in `test/integration/chat.test.ts`. Shapes from the live OpenAPI 1.0.0 and the public docs (checked 2026-12-04). Open: run `scripts/bench-cache.ts` against an Anthropic model (needs a key); if the ratio is low, add explicit cache breakpoints.
+
 Deliverables (details in [09](blueprint/09-performance-and-efficiency.md))
 - Append-only history and stable prefix so prompt caching hits; report `cached_tokens` and `cost_without_cache`
 - Context meter and compaction at 80 percent of the model window; `transforms: ["middle-out"]` as the safety net

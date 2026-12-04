@@ -32,9 +32,13 @@ export interface ChatResult {
   /** Model id the gateway reports (differs from the request for rapidrouter/auto). */
   model?: string
   autoChosen?: string
+  /** rapidrouter/auto's prompt class: light, code, indic or heavy. */
+  autoBucket?: string
   transforms?: string[]
   warning?: string
   requestId?: string
+  /** X-RR-Cache-Status of a non-streamed reply: miss, hit or hit-hangup. */
+  cacheStatus?: string
 }
 
 /** Longest SSE line accepted before the stream is treated as broken. */
@@ -87,6 +91,7 @@ export class ChatAccumulator {
   provider?: string
   model?: string
   autoChosen?: string
+  autoBucket?: string
   transforms?: string[]
   warning?: string
   done = false
@@ -117,6 +122,7 @@ export class ChatAccumulator {
     if (typeof j.model === "string") this.model = j.model
     if (j.usage && typeof j.usage === "object") this.usage = j.usage
     if (typeof j.auto_router?.chosen === "string") this.autoChosen = j.auto_router.chosen
+    if (typeof j.auto_router?.bucket === "string") this.autoBucket = j.auto_router.bucket
     if (Array.isArray(j.transforms_applied)) this.transforms = j.transforms_applied.map(String)
     if (typeof j.warning?.code === "string") this.warning = j.warning.code
     const ch = Array.isArray(j.choices) ? j.choices[0] : undefined
@@ -129,8 +135,12 @@ export class ChatAccumulator {
       this.text += d.content
       this.cb.onText?.(d.content)
     }
-    for (const tc of Array.isArray(d.tool_calls) ? d.tool_calls : []) {
-      const i = typeof tc.index === "number" ? tc.index : 0
+    const whole = !ch.delta && Boolean(ch.message)
+    const tcs: any[] = Array.isArray(d.tool_calls) ? d.tool_calls : []
+    for (let k = 0; k < tcs.length; k++) {
+      const tc = tcs[k]
+      // a whole (non-streamed) message lists calls without index; streamed deltas carry one
+      const i = typeof tc.index === "number" ? tc.index : whole ? k : 0
       const cur = (this.calls[i] ??= { id: "", type: "function", function: { name: "", arguments: "" } })
       if (tc.id) cur.id = tc.id
       if (tc.function?.name) cur.function.name += tc.function.name
@@ -151,6 +161,7 @@ export class ChatAccumulator {
       provider: this.provider,
       model: this.model,
       autoChosen: this.autoChosen,
+      autoBucket: this.autoBucket,
       transforms: this.transforms,
       warning: this.warning,
       requestId,

@@ -9,6 +9,8 @@ export interface Args {
   maxSteps?: number
   noTools?: boolean
   noOpen?: boolean
+  costTier?: string
+  route?: string
   maxCost?: string
   maxTurnCost?: string
   error?: string
@@ -53,6 +55,15 @@ export function parseArgs(argv: string[]): Args {
       a.maxSteps = n
     } else if (x === "--no-tools") a.noTools = true
     else if (x === "--no-open") a.noOpen = true
+    else if (is("--cost-tier")) {
+      const v = val("--cost-tier")
+      if (v !== undefined && !["low", "medium", "high"].includes(v.toLowerCase())) a.error = "--cost-tier must be low, medium or high"
+      a.costTier = v?.toLowerCase()
+    } else if (is("--route")) {
+      const v = val("--route")
+      if (v !== undefined && !["price", "throughput", "latency"].includes(v.toLowerCase())) a.error = "--route must be price, throughput or latency"
+      a.route = v?.toLowerCase()
+    }
     else if (is("--max-cost")) a.maxCost = usdArg(val("--max-cost"), "--max-cost", a)
     else if (is("--max-turn-cost")) a.maxTurnCost = usdArg(val("--max-turn-cost"), "--max-turn-cost", a)
     else a.error = `unknown option: ${x}`

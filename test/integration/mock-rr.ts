@@ -20,6 +20,8 @@ export interface Mock {
   keys: any[]
   /** Status polls each video id has had. */
   videoPolls: Map<string, number>
+  /** Batches created through POST /batches. */
+  batches: Map<string, any>
   close(): Promise<void>
 }
 
@@ -66,6 +68,77 @@ export async function startMock(): Promise<Mock> {
   const MGMT = "Bearer sk-rr-mgmt-test"
 
   const videoPolls = new Map<string, number>()
+  const batches = new Map<string, any>()
+  let batchSeq = 0
+  const responseCache = new Map<string, string>()
+
+  /** /chat/fanout, /batches*, /tokenize (M5). mock/error-402 fails inside fanout and batches. */
+  function efficiency(path: string, body: any, req: http.IncomingMessage, res: http.ServerResponse): boolean {
+    const answer = (model: string, msgs: any[], prefix: string) => ({
+      id: "gen-x",
+      object: "chat.completion",
+      model,
+      provider: "mockprov",
+      choices: [{ index: 0, message: { role: "assistant", content: `${prefix}:${model}:${msgs.length}` }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 50, completion_tokens: 5, cost: 0.002 },
+    })
+    if (path === "/chat/fanout") {
+      const models: string[] = Array.isArray(body?.models) ? body.models : []
+      if (!models.length || models.length > 4 || body?.stream) return json(res, 400, { ok: false, error: { code: "bad_request", message: "models missing, more than 4 models, or stream:true" } }), true
+      const results = models.map((m) =>
+        m === "mock/error-402"
+          ? { model: m, status: 402, body: { error: { code: "insufficient_balance", message: "Balance too low" } } }
+          : { model: m, status: 200, body: answer(m, body.messages ?? [], "fan") },
+      )
+      return json(res, 200, { ok: true, data: { results } }), true
+    }
+    if (path === "/tokenize") {
+      const model = String(body?.model ?? "")
+      const exact = model.startsWith("openai/")
+      return json(res, 200, { ok: true, data: { tokens: 40 + (body?.messages?.length ?? 0), exact, encoding: exact ? "o200k_base" : null } }), true
+    }
+    const u = new URL(path, "http://x")
+    if (!u.pathname.startsWith("/batches")) return false
+    const view = (b: any) => ({ id: b.id, object: "batch", status: b.status, discount_pct: 0, request_counts: b.counts, created_at: 1764835200, expires_at: 1764921600, completed_at: b.status === "completed" ? 1764838800 : null })
+    if (u.pathname === "/batches" && req.method === "POST") {
+      const items: any[] = Array.isArray(body?.requests) ? body.requests : []
+      if (!items.length || items.length > 500 || items.some((i) => !i?.body?.model)) return json(res, 400, { ok: false, error: { code: "invalid_batch", message: "Invalid batch" } }), true
+      const b = { id: `batch_${++batchSeq}`, status: "queued", items, counts: { total: items.length, completed: 0, failed: 0 }, polls: 0 }
+      batches.set(b.id, b)
+      return json(res, 200, view(b)), true
+    }
+    if (u.pathname === "/batches" && req.method === "GET") return json(res, 200, { object: "list", data: [...batches.values()].reverse().map(view) }), true
+    const m = u.pathname.match(/^\/batches\/([^/]+)(\/results|\/cancel)?$/)
+    const b = m && batches.get(decodeURIComponent(m[1]))
+    if (!b) return json(res, 404, { ok: false, error: { code: "not_found", message: "No such batch" } }), true
+    const advance = () => {
+      if (b.status === "queued") b.status = "running"
+      else if (b.status === "running") {
+        b.status = "completed"
+        b.counts.failed = b.items.filter((i: any) => i.body.model === "mock/error-402").length
+        b.counts.completed = b.items.length - b.counts.failed
+      }
+    }
+    if (m![2] === "/cancel") {
+      if (["completed", "cancelled", "expired", "failed"].includes(b.status)) return json(res, 409, { ok: false, error: { code: "conflict", message: "Batch already finished" } }), true
+      b.status = "cancelled"
+      return json(res, 200, view(b)), true
+    }
+    if (m![2] === "/results") {
+      if (b.status === "queued" || b.status === "running") return json(res, 409, { ok: false, error: { code: "conflict", message: "Batch is still queued or running" } }), true
+      const lines = b.items.map((i: any) =>
+        JSON.stringify(
+          i.body.model === "mock/error-402"
+            ? { custom_id: i.custom_id, error: { code: "insufficient_balance", message: "Balance too low" } }
+            : { custom_id: i.custom_id, response: answer(i.body.model, i.body.messages ?? [], "batch") },
+        ),
+      )
+      res.writeHead(200, { "content-type": "application/x-ndjson" })
+      return res.end(lines.join("\n") + "\n"), true
+    }
+    advance()
+    return json(res, 200, view(b)), true
+  }
 
   /**
    * Media endpoints. Magic models: mock/fail (400 before billing), mock/img-url (image by link),
@@ -195,6 +268,7 @@ export async function startMock(): Promise<Mock> {
     if (path === "/media/models") return json(res, 200, MOCK_MEDIA)
     if (account(path, body, req, res)) return
     if (media(path, body, req, res)) return
+    if (efficiency(path, body, req, res)) return
     if (path === "/credits") {
       if (!credits.length) return json(res, 503, { ok: false, error: { code: "unavailable", message: "no balance scripted" } })
       const b = credits.length > 1 ? credits.shift()! : credits[0]
@@ -212,7 +286,26 @@ export async function startMock(): Promise<Mock> {
     if (model === "mock/key-cap") return json(res, 402, { ok: false, error: { code: "key_cap_reached", message: "limit" } }, { "x-request-id": "req_cap" })
     if (model === "mock/rate-limit" && n === 1) return json(res, 429, { ok: false, error: { code: "rate_limited", message: "slow down" } }, { "retry-after": "0" })
 
+    const auto = model === "rapidrouter/auto" ? { bucket: body?.auto?.cost_tier === "low" ? "light" : "code", chosen: "mock/a" } : undefined
+    if (body?.stream !== true) {
+      // whole reply; X-RR-Cache replays an identical body free
+      const key = JSON.stringify(body)
+      const cacheOn = String(req.headers["x-rr-cache"] ?? "") === "true"
+      const hit = cacheOn && responseCache.has(key)
+      const reply = {
+        id: "gen-1",
+        object: "chat.completion",
+        model: auto?.chosen ?? model,
+        provider: "mockprov",
+        ...(auto ? { auto_router: auto } : {}),
+        choices: [{ index: 0, message: { role: "assistant", content: `whole:${model}:${msgs.length}` }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 120, completion_tokens: 8, cost: hit ? 0 : 0.001, prompt_tokens_details: { cached_tokens: 0 } },
+      }
+      if (cacheOn && !hit) responseCache.set(key, "stored")
+      return json(res, 200, reply, { ...(cacheOn ? { "x-rr-cache-status": hit ? "hit" : "miss" } : {}), "x-request-id": sse["x-request-id"] })
+    }
     res.writeHead(200, sse)
+    if (auto) res.write(chunk({ id: "gen-1", model: auto.chosen, provider: "mockprov", auto_router: auto, choices: [] }))
     if (String(msgs[0]?.content ?? "").startsWith("You compress conversation history")) {
       res.write(textChunk(model, `SUMMARY(${String(msgs[1]?.content ?? "").length} chars)`))
       res.write(usageChunk(model))
@@ -285,6 +378,7 @@ export async function startMock(): Promise<Mock> {
     requests,
     credits,
     videoPolls,
+    batches,
     keys,
     chatRequests: () => requests.filter((r) => r.path === "/chat/completions"),
     close: () =>

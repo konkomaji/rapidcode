@@ -8,6 +8,7 @@ import { MODES, type Mode } from "../permissions/permissions.js"
 import { parseUsd, type BudgetGuard } from "../core/budget.js"
 import { c, num, trunc, usd } from "../tui/ui.js"
 import type { MediaKind } from "../modalities/media.js"
+import { CACHE_TTL_DEFAULT, describePrefs, isAutoModel, parseSort, parseTier, parseTtl, type RoutePrefs } from "../core/routing.js"
 
 /** What a slash command may use. Implemented by the REPL. */
 export interface CommandHost {
@@ -28,6 +29,10 @@ export interface CommandHost {
   /** Run an abortable network action with a spinner; errors are printed, not thrown. */
   run<T>(label: string, fn: (signal: AbortSignal) => Promise<T>): Promise<T | undefined>
   budget: BudgetGuard
+  /** /compare: one prompt on several models via /chat/fanout. */
+  compare(args: string): Promise<void>
+  /** Routing and response-cache preferences for chat requests. */
+  prefs: RoutePrefs
   /** Run one media request (image, speech, ...) without changing the current model. */
   oneShot(kind: MediaKind, args: string): Promise<void>
 }
@@ -97,7 +102,11 @@ function costTable(s: Session): string[] {
     out.push(`  ${trunc(r.label + (r.kind !== "chat" ? ` [${r.kind}]` : ""), 48).padEnd(48)} ${String(r.requests).padStart(4)} ${num(r.inTok).padStart(9)} ${num(r.cached).padStart(9)} ${num(r.outTok).padStart(8)} ${usd(r.cost).padStart(10)}`)
   }
   const saved = rows.reduce((t, r) => t + r.saved, 0)
-  out.push(`  ${c.bold("total " + usd(s.totalCost))}${saved > 0 ? c.dim(`  · cache saved ${usd(saved)}`) : ""}`)
+  const chat = rows.filter((r) => r.kind === "chat")
+  const inTok = chat.reduce((t, r) => t + r.inTok, 0)
+  const cached = chat.reduce((t, r) => t + r.cached, 0)
+  const ratio = inTok ? c.dim(`  · prompt cache hit ${Math.round((cached / inTok) * 100)}%`) : ""
+  out.push(`  ${c.bold("total " + usd(s.totalCost))}${saved > 0 ? c.dim(`  · cache saved ${usd(saved)}`) : ""}${ratio}`)
   return out
 }
 
@@ -173,10 +182,17 @@ export const COMMANDS: Command[] = [
   },
   {
     name: "context",
-    usage: "/context",
-    summary: "token meter for the current history",
-    run(h) {
+    usage: "/context [--exact]",
+    summary: "token meter for the current history; --exact asks /tokenize (free)",
+    async run(h, args) {
       for (const l of contextReport(h.session)) h.print(l)
+      if (args.trim() !== "--exact") return
+      if (h.session.kind !== "chat") return h.print(c.dim("  --exact counts for chat models; /chat first"))
+      const d = await h.run("counting tokens", (signal) =>
+        h.client.data("/tokenize", { model: h.session.model.id, messages: h.session.messagesFor(SYSTEM_PROMPT) }, "POST", signal),
+      )
+      if (d && typeof d.tokens === "number")
+        h.print(`  ${d.exact ? "exact" : "estimate"}   ${num(d.tokens)} tokens${d.encoding ? c.dim(` (${d.encoding})`) : ""}${d.exact ? "" : c.dim(" (exact counts exist only for OpenAI-family models)")}`)
     },
   },
   {
@@ -209,6 +225,93 @@ export const COMMANDS: Command[] = [
     summary: "session spend by model and kind",
     run(h) {
       for (const l of costTable(h.session)) h.print(l)
+    },
+  },
+  {
+    name: "compare",
+    usage: "/compare [--models a,b,c] [--history] <prompt>",
+    summary: "one prompt on 2 to 4 models side by side, each answer with its cost",
+    run: (h, args) => h.compare(args),
+  },
+  {
+    name: "batch",
+    usage: "/batch submit|list|status|results|cancel ...",
+    summary: "bulk chat completions via the Batch API (see rapidcode batch --help)",
+    async run(h, args) {
+      const b = await import("./batch.js")
+      const { cliError, UsageError } = await import("./keys.js")
+      const { isAbort } = await import("../core/errors.js")
+      const argv = args.trim() ? args.trim().split(/\s+/) : []
+      if (!argv.length || argv[0] === "help") return void b.BATCH_HELP.split("\n").forEach((l) => h.print(l.replace("rapidcode batch", "/batch")))
+      const io = {
+        out: (s = "") => h.print(s),
+        err: (s: string) => h.print(c.red(s)),
+        confirm: async (q: string) => /^y(es)?$/i.test((await h.ask(q))?.trim() ?? ""),
+      }
+      await h.run("", async (signal) => {
+        try {
+          await b.batchCommand(h.client, argv, io, { signal })
+        } catch (e) {
+          if (isAbort(e)) throw e
+          h.print(c.red(e instanceof UsageError ? e.message.replace("rapidcode batch", "/batch") : cliError(e, false)))
+        }
+      })
+    },
+  },
+  {
+    name: "tier",
+    usage: "/tier [low|medium|high]",
+    summary: "how cheap or strong rapidrouter/auto's picks are",
+    run(h, args) {
+      const a = args.trim()
+      if (a) {
+        const t = parseTier(a)
+        if (!t) return h.print(c.red("use /tier low, /tier medium or /tier high"))
+        h.prefs.costTier = t
+        h.print(`cost tier ${c.cyan(t)}`)
+        if (!isAutoModel(h.session.model.id)) h.print(c.dim("  takes effect while rapidrouter/auto is the model (/model rapidrouter/auto)"))
+        return
+      }
+      h.print(describePrefs(h.prefs)[0])
+    },
+  },
+  {
+    name: "route",
+    usage: "/route [price|throughput|latency|default]",
+    summary: "which provider serves first: cheapest, fastest output or lowest latency",
+    run(h, args) {
+      const a = args.trim().toLowerCase()
+      if (!a) return h.print(describePrefs(h.prefs)[1])
+      if (a === "default" || a === "off") {
+        h.prefs.sort = undefined
+        return h.print("routing: account default")
+      }
+      const s = parseSort(a)
+      if (!s) return h.print(c.red("use /route price, throughput, latency or default"))
+      h.prefs.sort = s
+      h.print(`routing ${c.cyan(s)}`)
+    },
+  },
+  {
+    name: "cache",
+    usage: "/cache [on [ttl]|off]",
+    summary: "replay identical requests free (response cache); replies then arrive whole, not streamed",
+    run(h, args) {
+      const [a, ttl] = args.trim().split(/\s+/)
+      if (!a) {
+        for (const l of describePrefs(h.prefs).slice(2)) h.print(l)
+        return
+      }
+      if (a === "off") {
+        h.prefs.responseCacheTtl = undefined
+        return h.print("response cache off; replies stream again")
+      }
+      if (a !== "on") return h.print(c.red("use /cache on [ttl], for example /cache on 10m, or /cache off"))
+      const s = ttl ? parseTtl(ttl) : CACHE_TTL_DEFAULT
+      if (!s) return h.print(c.red("ttl is 1s to 1d, for example 300, 10m, 1h"))
+      h.prefs.responseCacheTtl = s
+      h.print(`response cache on for ${s}s: an identical request (same history and prompt) replays free`)
+      h.print(c.dim("  replies arrive whole instead of streaming; turn it off with /cache off"))
     },
   },
   {

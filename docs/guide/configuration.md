@@ -47,6 +47,9 @@ Written with mode 0600. All keys are optional; unknown keys are kept when RapidC
 | `permissionMode` | `default`, `acceptEdits` or `plan` | no |
 | `sessionLogs` | `false` stops writing session files | no |
 | `compactModel` | model used for summaries | no |
+| `costTier` | `low`, `medium` or `high` for `rapidrouter/auto` ([Efficiency](efficiency.md)) | no |
+| `providerSort` | `price`, `throughput` or `latency` | no |
+| `compareModels` | the model list `/compare` uses without `--models` | on every `/compare --models` |
 | `maxCost` | session spend cap in USD ([Spending](spending.md)) | no |
 | `maxTurnCost` | per-turn spend cap in USD | no |
 | `lowBalanceInr` | warn before a turn when the balance is under this many rupees; default 100, `0` turns it off | no |

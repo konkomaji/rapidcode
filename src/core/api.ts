@@ -112,6 +112,41 @@ export class Client {
     return (j && typeof j === "object" && "data" in j ? j.data : j) as T
   }
 
+  /** Non-streamed chat completion, turned into the same ChatResult as a stream. */
+  private async chatWhole(opts: {
+    model: string
+    messages: Msg[]
+    tools?: unknown[]
+    extra?: Record<string, unknown>
+    signal?: AbortSignal
+    onText?: (s: string) => void
+    onReasoning?: (s: string) => void
+    headers?: Record<string, string>
+  }): Promise<ChatResult> {
+    const body: Record<string, unknown> = { ...opts.extra, model: opts.model, messages: opts.messages, transforms: ["middle-out"] }
+    if (opts.tools?.length) body.tools = opts.tools
+    let res: Response
+    try {
+      res = await this.fetchRetry("/chat/completions", { method: "POST", headers: { ...this.headers(), ...opts.headers }, body: JSON.stringify(body), signal: opts.signal })
+    } catch (e) {
+      if (isAbort(e) || opts.signal?.aborted) throw new StreamAborted(new ChatAccumulator().result())
+      throw e
+    }
+    const requestId = res.headers.get("x-request-id") ?? undefined
+    let j: any
+    try {
+      j = await res.json()
+    } catch (e) {
+      if (isAbort(e) || opts.signal?.aborted) throw new StreamAborted(new ChatAccumulator().result(requestId))
+      throw new ApiError(502, "bad_body", "the reply was not JSON", requestId)
+    }
+    const acc = new ChatAccumulator({ onText: opts.onText, onReasoning: opts.onReasoning })
+    acc.apply(JSON.stringify(j && typeof j === "object" && "data" in j && !("choices" in j) ? j.data : j))
+    const out = acc.result(requestId)
+    out.cacheStatus = res.headers.get("x-rr-cache-status") ?? undefined
+    return out
+  }
+
   /** GET that returns the body as text (CSV downloads). */
   async text(path: string, signal?: AbortSignal): Promise<string> {
     const res = await this.fetchRetry(path, { method: "GET", headers: this.headers(), signal })
@@ -126,7 +161,12 @@ export class Client {
     signal?: AbortSignal
     onText?: (s: string) => void
     onReasoning?: (s: string) => void
+    /** Extra request headers (response cache). */
+    headers?: Record<string, string>
+    /** false asks for the whole reply at once (needed for the response cache). Default true. */
+    stream?: boolean
   }): Promise<ChatResult> {
+    if (opts.stream === false) return this.chatWhole(opts)
     const body: Record<string, unknown> = {
       ...opts.extra,
       model: opts.model,
@@ -138,7 +178,7 @@ export class Client {
     if (opts.tools?.length) body.tools = opts.tools
     const res = await this.fetchRetry("/chat/completions", {
       method: "POST",
-      headers: this.headers(),
+      headers: { ...this.headers(), ...opts.headers },
       body: JSON.stringify(body),
       signal: opts.signal,
     })

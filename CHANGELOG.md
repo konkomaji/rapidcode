@@ -5,6 +5,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- Efficiency (M5): `/compare [--models a,b,c] [--history] <prompt>` runs one prompt on 2 to 4 models through `/chat/fanout`, each answer with its cost; failures bill nothing; the list is remembered (`compareModels`)
+- `rapidcode batch submit|list|status|results|cancel` and `/batch` for the Batch API (JSONL or plain-text input, up to 500 requests, results saved under `rapidcode-output/`)
+- `/tier low|medium|high` and `--cost-tier` (config `costTier`) bias `rapidrouter/auto`; the reply line shows the router's bucket and choice
+- `/route price|throughput|latency|default` and `--route` (config `providerSort`) set `provider.sort`
+- `/cache on [ttl]|off`: response cache (`X-RR-Cache`); replies arrive whole while it is on, hits show as billed $0
+- `/context --exact` counts tokens with the free `/tokenize`; `/cost` shows the prompt-cache hit rate
+- `scripts/bench-cache.ts`: live 30-turn prompt-cache benchmark (opt-in, spends money)
+- User guide page [Saving tokens, time and money](docs/guide/efficiency.md)
 - Media one-shot commands (M4): `/image`, `/say`, `/transcribe`, `/translate`, `/video`, `/voice`, each with `--model`; the current model stays. See [Images, speech, video and voice](docs/guide/media.md)
 - Image edit with `/image --edit <file> [--mask <file>]` (`/images/edits`); `--n` and `--size` for generation
 - `/say --voice --lang` (Sarvam defaults to `hi-IN`); `/transcribe --lang`; `/translate --to --from`
@@ -40,6 +48,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Piped input echoes each prompt and answer, so transcripts read like a session
 
 ### Fixed
+- A non-streamed reply with several tool calls kept only the last call
 - `/usage` showed `n/a` for every model and key row and never showed the previous window; it now reads the fields the API sends (`cost_inr`, `totals.prev_spend_inr`)
 - Windows-only test failures on CI: 8.3 short temp paths in the symlink test, and a cold PowerShell start exceeding the 3 s test timeout
 

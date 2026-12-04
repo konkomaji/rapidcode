@@ -4,6 +4,7 @@ import type { Msg, ToolCall } from "../core/sse.js"
 import { decide, suggestRule, type Decision, type GateContext } from "../permissions/permissions.js"
 import { errorResult, parseToolArgs, toolDefinitions, validate, type Risk, type TodoItem, type Tool, type ToolResult } from "../tools/registry.js"
 import type { BudgetGuard } from "../core/budget.js"
+import { routeExtra, routeHeaders } from "../core/routing.js"
 import { ensureFits, SYSTEM_PROMPT, type TurnDeps } from "./turn.js"
 
 export const DEFAULT_MAX_STEPS = 40
@@ -132,13 +133,16 @@ export async function runAgentTurn(deps: AgentDeps, input: string, ui: AgentUI, 
     why = await overBudget()
     if (why) return budgetStop(why, step - 1, last, toolCalls)
     ui.onStep?.(step)
+    const prefs = deps.prefs?.()
     let res: ChatResult
     try {
       res = await client.chatStream({
         model,
         messages: [...session.messagesFor(system), ...(pendingUser ? [pendingUser] : [])],
         tools: defs,
-        extra: defs ? { provider: { require_parameters: true } } : undefined,
+        extra: routeExtra(model, prefs, defs ? { provider: { require_parameters: true } } : {}),
+        headers: routeHeaders(prefs),
+        stream: prefs?.responseCacheTtl ? false : undefined,
         signal,
         onText: ui.onText,
         onReasoning: ui.onReasoning,

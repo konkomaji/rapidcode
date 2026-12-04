@@ -11,6 +11,7 @@ Usage:
   rapidcode analytics [opts]    account usage breakdowns (management key)
   rapidcode request <id>        cost and tokens of one request
   rapidcode export [opts]       usage CSV for accounting (--days, --from/--to, --out)
+  rapidcode batch <command>     bulk chat completions via the Batch API
   rapidcode -p "<prompt>"       one-shot headless run          (milestone M7)
 
 Options:
@@ -24,6 +25,8 @@ Options:
   --max-turn-cost <usd> spend cap for one turn (a message and its tool steps)
   --no-tools            chat only, no file or shell tools
   --no-open             save media without opening it in the OS viewer
+  --cost-tier <t>       low | medium | high: bias of rapidrouter/auto
+  --route <r>           price | throughput | latency: provider order
   -v, --version         print the version
   -h, --help            print this help
 
@@ -41,7 +44,7 @@ In the session, /help lists commands. Switching model keeps the conversation.
 Exit codes: 0 ok, 1 runtime error, 2 usage error, 4 the session ended at a spend cap.
 `
 
-const SUBCOMMANDS = ["keys", "analytics", "request", "export"]
+const SUBCOMMANDS = ["keys", "analytics", "request", "export", "batch"]
 
 /** keys, analytics, request, export: one-shot account commands, no session. */
 async function subcommand(name: string, argv: string[]): Promise<number> {
@@ -72,6 +75,13 @@ async function subcommand(name: string, argv: string[]): Promise<number> {
       if (!key) throw new k.UsageError("No API key. Set RAPIDROUTER_API_KEY (a runtime key, sk-rr-v1-...).")
       for (const l of await k.requestLines(new Client(key, { base }), id)) io.out(l)
       return 0
+    }
+    if (name === "batch") {
+      const b = await import("./commands/batch.js")
+      if (!argv.length || argv[0] === "help" || argv.includes("--help") || argv.includes("-h")) return io.out(b.BATCH_HELP), argv.length ? 0 : 2
+      const key = resolveKey(cfg)
+      if (!key) throw new k.UsageError("No API key. Set RAPIDROUTER_API_KEY (a runtime key, sk-rr-v1-...).")
+      return await b.batchCommand(new Client(key, { base }), argv, io)
     }
     if (name === "export") {
       const a = await import("./commands/account.js")
@@ -176,6 +186,7 @@ async function main(): Promise<number> {
   const client = new Client(key, { base })
   const budget = new BudgetGuard({ maxCost: limits.maxCost, maxTurnCost: limits.maxTurnCost })
   if (budget.active) notes.push(budget.describe().map((l) => l.trim().replace(/\s+/g, " ")).join(" · "))
+  const { parseTier, parseSort } = await import("./core/routing.js")
   const repl = new Repl({
     client,
     session,
@@ -194,6 +205,8 @@ async function main(): Promise<number> {
     maxSteps: args.maxSteps,
     budget,
     mediaDefaults: { ...cfg.defaults },
+    prefs: { costTier: parseTier(args.costTier ?? cfg.costTier), sort: parseSort(args.route ?? cfg.providerSort) },
+    compareModels: Array.isArray(cfg.compareModels) ? cfg.compareModels.filter((m): m is string => typeof m === "string") : undefined,
     openOutputs: args.noOpen || process.env.RAPIDCODE_NO_OPEN ? false : undefined,
     balance: new BalanceWatch(async () => balanceInr(await client.data("/credits", undefined, "GET")), resolveLowBalance(cfg)),
   })
