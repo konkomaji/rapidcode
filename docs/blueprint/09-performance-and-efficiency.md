@@ -64,7 +64,7 @@ Techniques
 
 ## C. Measuring
 
-`rapidcode doctor` prints start-up time, catalog age, round-trip to `/health/inference`, and key limits. `--debug` prints per-request timing, `x-request-id`, `provider`, cache tokens and retry reasons, with secrets masked. Bench scripts in M5 produce comparable numbers per release.
+_(planned, after 1.0)_ `rapidcode doctor` will print start-up time, catalog age, round-trip to `/health/inference`, and key limits. `--debug` will print per-request timing, `x-request-id`, `provider`, cache tokens and retry reasons, with secrets masked. Bench scripts in M5 produce comparable numbers per release.
 
 ## D. Anti-goals
 

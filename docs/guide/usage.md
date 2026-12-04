@@ -19,6 +19,9 @@ rapidcode [options]
 | `-v, --version` | print the version |
 | `-h, --help` | print help |
 | `keys`, `analytics`, `request <id>`, `export` | account subcommands; see [Keys, analytics, requests, export](account.md) |
+| `sessions list [--all]` | saved sessions for this folder, or every folder |
+| `sessions purge [--all] [--older-than <days>] [--yes]` | delete saved sessions; asks first unless `--yes` |
+| `completion bash\|zsh\|fish\|powershell` | shell completion script ([Installation](installation.md#shell-completion-and-man-page)) |
 | `-p "<prompt>"` | one prompt, no questions, then exit; also reads stdin. See [Scripts and CI](headless.md) |
 | `--output-format <f>` | with `-p`: `text`, `json` or `stream-json` |
 | `--allow <rule>` | with `-p`: allow a tool call nobody can approve, for example `"bash(npm test)"` or `mcp__github`; repeatable |

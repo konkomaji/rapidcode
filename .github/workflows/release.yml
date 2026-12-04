@@ -1,29 +1,74 @@
 name: release
 
-# Runs when a version tag such as v0.1.0 is pushed. See docs/sop/release.md.
+# Runs when a version tag such as v0.1.0 or v1.0.0-rc.1 is pushed. See docs/sop/release.md.
+# Actions are pinned to full commit SHAs (threat model T10); Dependabot proposes updates.
 on:
   push:
     tags: ["v*.*.*"]
 
 permissions:
-  contents: write
-  id-token: write # npm provenance
+  contents: read
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub release
+      id-token: write # npm provenance and build attestation
+      attestations: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+
+      - name: Tag matches package.json and src/version.ts
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          src="$(sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/version.ts)"
+          echo "tag=$tag package.json=$pkg src/version.ts=$src"
+          test "$tag" = "$pkg" && test "$tag" = "$src"
+
       - run: npm ci
       - run: npm run check
-      - run: npm run build
-      - run: npm publish --provenance --access public
+      - run: npm audit --omit=dev --audit-level=high
+
+      - name: Build and pack
+        run: |
+          npm run build
+          npm pack
+          ls -l rapidcode-*.tgz
+
+      - name: SBOM and checksums
+        run: |
+          npm sbom --sbom-format cyclonedx --omit dev > rapidcode.cdx.json
+          sha256sum rapidcode-*.tgz rapidcode.cdx.json > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            rapidcode-*.tgz
+            rapidcode.cdx.json
+
+      - name: Publish to npm
+        run: |
+          tgz="$(ls rapidcode-*.tgz)"
+          case "$GITHUB_REF_NAME" in
+            *-*) npm publish "$tgz" --provenance --access public --tag next ;;
+            *) npm publish "$tgz" --provenance --access public ;;
+          esac
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - uses: softprops/action-gh-release@v2
+
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            rapidcode-*.tgz
+            rapidcode.cdx.json
+            SHA256SUMS

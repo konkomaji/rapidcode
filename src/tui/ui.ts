@@ -43,8 +43,24 @@ export const num = (n: number) => Math.round(n).toLocaleString("en-US")
  * or hide text. Newline, carriage return and tab survive. Safe on split chunks: removing ESC alone
  * neutralises any sequence.
  */
+/** Bidirectional overrides and isolates: they can make text display in a different order than it runs. */
+const BIDI = /[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]/g
+
+/** Untrusted text for the terminal: control characters (escape sequences) and bidi controls removed. */
 export function sanitize(s: string): string {
-  return s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "")
+  return s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "").replace(BIDI, "")
+}
+
+/**
+ * Untrusted text that must show as one honest line, such as the command in an approval prompt:
+ * line breaks and carriage returns become a visible ⏎ so nothing can hide behind them, bidi controls show as [U+XXXX].
+ */
+export function oneLine(s: string): string {
+  return s
+    .replace(/\r\n|[\r\n\v\f\x85\u2028\u2029]/g, " ⏎ ")
+    .replace(BIDI, (ch) => `[U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}]`)
+    .replace(/\t/g, " ")
+    .replace(/[\x00-\x08\x0e-\x1f\x7f-\x9f]/g, "")
 }
 
 export function shortCwd(cwd: string, homeDir = os.homedir()): string {

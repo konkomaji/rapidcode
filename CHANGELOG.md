@@ -4,7 +4,20 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Security
+- Permission gate: an allowed command could carry a second command past the gate (backslash-escaped quotes, a carriage return that PowerShell reads as a new line, PowerShell `(...)` and `@(...)` subexpressions); one form also got past a deny rule. Every line break now separates commands; escapes, subexpressions, parentheses, unclosed quotes and file redirects make a command ask even when an allow rule matches; deny rules also match with quotes ignored. See [security review](docs/security/review-2026-12.md) R1, R2
+- Approval prompts and tool lines show line breaks as `⏎` and bidi controls as `[U+XXXX]`, so a command can't display as something else; escape sequences in tool arguments are no longer printed raw (R3, R4)
+- Stream parser drops hostile tool-call indexes and non-numeric usage instead of crashing or stalling (R5)
+- Rapid Router keys and bearer tokens in tool output are redacted before they reach the model (R6)
+- A note is printed when `RAPIDCODE_BASE_URL` sends the key somewhere other than the default (R7)
+- Release workflow: actions pinned to commit SHAs; release candidates publish under `next` (R8)
+
 ### Added
+- `rapidcode sessions list [--all]` and `rapidcode sessions purge [--all] [--older-than <days>] [--yes]`
+- `rapidcode completion bash|zsh|fish|powershell` and a man page (`man rapidcode`)
+- Releases attach the npm tarball, a CycloneDX SBOM, `SHA256SUMS` and a GitHub build attestation
+- `npm run fuzz`: seeded fuzzing of the SSE decoder, chunk accumulator, tool arguments, command splitter and terminal sanitising; CI runs it on every push
+- Manual QA script and terminal compatibility matrix ([docs/sop/manual-qa.md](docs/sop/manual-qa.md))
 - Headless mode (M7): `rapidcode -p "<prompt>"` runs one prompt and exits; piped stdin is added to the prompt (`-p` alone reads only stdin); `--output-format text|json|stream-json`; exit codes 0 done, 1 error, 2 usage, 3 a tool call denied, 4 spend cap, 5 API or network, 130 interrupted. See [Scripts and CI](docs/guide/headless.md)
 - `--allow <rule>` (repeatable) for `-p` runs, since nobody can approve: approvals are answered "no" with the rule that would allow it
 - MCP client (stdio): servers from config `mcpServers` and from `.rapidcode/mcp.json` (trust prompt per content) add tools named `mcp__<server>__<tool>`; every call goes through the permission gate; `mcp__<server>` rules allow a whole server; `/mcp` lists servers and tools. See [Extending](docs/guide/extending.md)

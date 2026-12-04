@@ -101,9 +101,9 @@ test("compound commands are split; substitutions detected; redirects are not sep
   assert.deepEqual(splitCommand('echo "a && b"').parts, ['echo "a && b"'])
   assert.deepEqual(splitCommand("npm test 2>&1").parts, ["npm test 2>&1"])
   const s = splitCommand("echo $(rm -rf ~)")
-  assert.equal(s.hasSubstitution, true)
+  assert.equal(s.needsReview, true)
   assert.ok(s.parts.includes("rm -rf ~"))
-  assert.equal(splitCommand("echo `whoami`").hasSubstitution, true)
+  assert.equal(splitCommand("echo `whoami`").needsReview, true)
 })
 
 function gc(root: string, mode: Mode, allow: string[] = [], deny: string[] = [], extraDirs: string[] = []): GateContext {

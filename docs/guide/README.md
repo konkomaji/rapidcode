@@ -33,3 +33,4 @@ For how RapidCode is built (architecture, Rapid Router contract, security model)
 | Full terminal interface: input box, live balance status bar, `/` menu | done (`--plain` keeps the old prompt) |
 | M6 project memory, custom commands, hooks, presets | done |
 | M7 headless `-p`, MCP servers, extension surface | done |
+| M9 hardening: security review, fuzzing, signed releases, man page, completions | in progress (QA runs, external gate review and two release candidates still to do) |

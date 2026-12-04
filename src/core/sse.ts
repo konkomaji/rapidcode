@@ -85,6 +85,21 @@ export class SseDecoder {
   }
 }
 
+/** Tool calls kept from one reply; a hostile index past this is dropped instead of growing a sparse array. */
+export const MAX_TOOL_CALLS = 128
+
+const USAGE_NUMBERS = ["prompt_tokens", "completion_tokens", "total_tokens", "cost", "cost_without_cache"] as const
+
+/** Keep only finite, non-negative numbers from a usage object, so cost math never sees a string or NaN. */
+export function cleanUsage(u: any): Usage {
+  const ok = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0
+  const out: Usage = {}
+  for (const k of USAGE_NUMBERS) if (ok(u?.[k])) out[k] = u[k]
+  if (ok(u?.prompt_tokens_details?.cached_tokens)) out.prompt_tokens_details = { cached_tokens: u.prompt_tokens_details.cached_tokens }
+  if (ok(u?.completion_tokens_details?.reasoning_tokens)) out.completion_tokens_details = { reasoning_tokens: u.completion_tokens_details.reasoning_tokens }
+  return out
+}
+
 /** Applies OpenAI-style chat chunks to build one assistant message. */
 export class ChatAccumulator {
   text = ""
@@ -123,7 +138,7 @@ export class ChatAccumulator {
     }
     if (typeof j.provider === "string") this.provider = j.provider
     if (typeof j.model === "string") this.model = j.model
-    if (j.usage && typeof j.usage === "object") this.usage = j.usage
+    if (j.usage && typeof j.usage === "object") this.usage = cleanUsage(j.usage)
     if (typeof j.auto_router?.chosen === "string") this.autoChosen = j.auto_router.chosen
     if (typeof j.auto_router?.bucket === "string") this.autoBucket = j.auto_router.bucket
     if (typeof j.preset?.slug === "string") this.preset = { slug: j.preset.slug, ...(typeof j.preset.version === "number" ? { version: j.preset.version } : {}) }
@@ -143,12 +158,14 @@ export class ChatAccumulator {
     const tcs: any[] = Array.isArray(d.tool_calls) ? d.tool_calls : []
     for (let k = 0; k < tcs.length; k++) {
       const tc = tcs[k]
+      if (!tc || typeof tc !== "object") continue
       // a whole (non-streamed) message lists calls without index; streamed deltas carry one
       const i = typeof tc.index === "number" ? tc.index : whole ? k : 0
+      if (!Number.isInteger(i) || i < 0 || i >= MAX_TOOL_CALLS) continue
       const cur = (this.calls[i] ??= { id: "", type: "function", function: { name: "", arguments: "" } })
-      if (tc.id) cur.id = tc.id
-      if (tc.function?.name) cur.function.name += tc.function.name
-      if (tc.function?.arguments) cur.function.arguments += tc.function.arguments
+      if (typeof tc.id === "string" && tc.id) cur.id = tc.id.slice(0, 200)
+      if (typeof tc.function?.name === "string") cur.function.name = (cur.function.name + tc.function.name).slice(0, 200)
+      if (typeof tc.function?.arguments === "string") cur.function.arguments += tc.function.arguments
       // Gemini 3 thought signatures must be echoed back unchanged
       if (tc.extra_content !== undefined) cur.extra_content = tc.extra_content
     }

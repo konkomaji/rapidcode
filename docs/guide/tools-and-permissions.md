@@ -16,7 +16,7 @@ With a chat model that supports tools, the agent works in the folder where you s
 | `ask_user` | read | the agent asks you a question instead of guessing |
 | `mcp__<server>__<tool>` | exec | tools from MCP servers ([Extending](extending.md#mcp-servers)); ask in default and acceptEdits mode, blocked in plan mode |
 
-Tool output sent to the model is capped at 30,000 characters. `bash` runs without `RAPIDROUTER_API_KEY`, `RAPIDROUTER_MANAGEMENT_KEY` or any variable holding an `sk-rr-` value, so a command cannot read your key. Ctrl+C or the timeout kills the command and everything it started.
+Tool output sent to the model is capped at 30,000 characters. Rapid Router keys and bearer tokens in tool output are replaced with `[redacted-key]` / `[redacted]` before the model sees them. `bash` runs without `RAPIDROUTER_API_KEY`, `RAPIDROUTER_MANAGEMENT_KEY` or any variable holding an `sk-rr-` value, so a command cannot read your key. Ctrl+C or the timeout kills the command and everything it started.
 
 Models whose catalog entry says they have no tool support get no tools (the banner says "chat only"). `--no-tools` turns tools off for any model.
 
@@ -74,10 +74,10 @@ Rules live in two files with the same format:
 
 How a call is decided, first match wins:
 
-1. Any deny rule matches: refused. Deny beats everything, including yolo.
+1. Any deny rule matches: refused. Deny beats everything, including yolo. For commands, deny rules also check each piece of the command with quotes ignored, so `rm` hidden in a quoted string is refused too (this can refuse a harmless `echo "rm -rf"`; that is on purpose).
 2. yolo: run.
 3. plan mode and the call is not a read: refused.
-4. Allow rules match: run. For a compound command (`&&`, `||`, `;`, `|`, newline) every part must be allowed.
+4. Allow rules match: run. For a compound command (`&&`, `||`, `;`, `|`, any line break) every part must be allowed. Some commands always ask even when a rule matches, because their parts can't be read reliably for both `sh` and PowerShell: command substitution (`$(...)`, backticks, `@(...)`), parentheses, a backslash before a quote or separator, an unclosed quote, or output redirected to a file (`> out.txt`; `2>&1` and `> /dev/null` are fine).
 5. Sensitive file: ask.
 6. The mode's default from the table above.
 

@@ -5,7 +5,7 @@ Rapid Router's catalogue and API move quickly. RapidCode reads the live catalogu
 ## Detection
 
 - The nightly contract job compares `test/fixtures/openapi.snapshot.json` with `https://rapidrouter.ai/api/openapi.json` and opens an issue when paths, methods, auth schemes or required fields differ.
-- `rapidcode doctor` reports unknown response shapes it had to ignore.
+- _(planned)_ `rapidcode doctor` will report unknown response shapes it had to ignore.
 - Users report errors with an `x-request-id`.
 
 ## Procedure

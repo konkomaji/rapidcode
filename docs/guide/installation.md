@@ -80,4 +80,27 @@ rapidcode            # opens a session; type /help, then /exit
 
 The first start downloads the model catalog (one request) and caches it in `~/.rapidcode/catalog.json`; later starts read the cache and take well under a second.
 
+## Shell completion and man page
+
+`rapidcode completion <shell>` prints a completion script for subcommands, options and their values:
+
+| Shell | Install |
+| --- | --- |
+| bash | `rapidcode completion bash > ~/.local/share/bash-completion/completions/rapidcode` |
+| zsh | `rapidcode completion zsh > "${fpath[1]}/_rapidcode"`, then start a new shell |
+| fish | `rapidcode completion fish > ~/.config/fish/completions/rapidcode.fish` |
+| PowerShell | add `rapidcode completion powershell \| Out-String \| Invoke-Expression` to `$PROFILE` |
+
+The package ships a man page: `man rapidcode` works after a global npm install on macOS and Linux.
+
+## Verify a release download
+
+Releases on GitHub carry the npm tarball, a CycloneDX SBOM (`rapidcode.cdx.json`), `SHA256SUMS` and a build attestation. To check a tarball came from this repository's release workflow:
+
+```bash
+sha256sum -c SHA256SUMS
+gh attestation verify rapidcode-X.Y.Z.tgz --repo konkomaji/rapidcode
+npm audit signatures        # after npm install: checks the npm provenance
+```
+
 Next: [Quick start](quick-start.md).

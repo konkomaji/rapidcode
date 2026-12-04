@@ -18,4 +18,4 @@ Until 1.0, only the latest release receives fixes. After 1.0, the latest minor l
 
 ## Design commitments
 
-The full threat model is in [docs/blueprint/05-security-and-threat-model.md](docs/blueprint/05-security-and-threat-model.md). Highlights: secrets never logged, config file written mode 0600, writes and shell commands require approval by default, downloaded media is size- and type-checked, and releases are published with npm provenance.
+The full threat model is in [docs/blueprint/05-security-and-threat-model.md](docs/blueprint/05-security-and-threat-model.md). Highlights: secrets never logged, config file written mode 0600, writes and shell commands require approval by default, downloaded media is size- and type-checked, and releases are published with npm provenance, a build attestation, an SBOM and checksums. Review results: [docs/security/](docs/security/).

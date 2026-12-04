@@ -4,13 +4,28 @@
   "description": "RapidCode: an unofficial, open-source terminal coding agent and control plane for Rapid Router. Switch between chat, image, audio and video models mid-session.",
   "type": "module",
   "license": "MIT",
-  "keywords": ["rapid-router", "cli", "terminal", "coding-agent", "llm", "openai-compatible", "ai-gateway"],
+  "keywords": [
+    "rapid-router",
+    "cli",
+    "terminal",
+    "coding-agent",
+    "llm",
+    "openai-compatible",
+    "ai-gateway"
+  ],
   "bin": {
     "rapidcode": "dist/index.js",
     "rcode": "dist/index.js"
   },
-  "files": ["dist", "LICENSE", "README.md"],
-  "engines": { "node": ">=22" },
+  "files": [
+    "dist",
+    "man",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx src/index.ts",
     "build": "tsc",
@@ -19,11 +34,13 @@
     "test": "node --import tsx --import ./test/setup.ts --test \"test/**/*.test.ts\"",
     "check": "npm run typecheck && npm test",
     "prepare": "tsc",
-    "smoke": "node --import tsx --test test/smoke/*.smoke.ts"
+    "smoke": "node --import tsx --test test/smoke/*.smoke.ts",
+    "fuzz": "node --import tsx --import ./test/setup.ts --test test/fuzz/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "tsx": "^4.19.0",
     "typescript": "^7.0.2"
-  }
+  },
+  "man": "./man/rapidcode.1"
 }

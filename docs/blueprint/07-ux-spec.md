@@ -62,7 +62,7 @@ rapidcode keys list|create|disable|enable|delete|rotate      management key
 rapidcode analytics <query>                                  management key
 rapidcode image|say|transcribe|translate|video ...           one-shot media
 rapidcode batch submit|status|results|cancel
-rapidcode doctor
+rapidcode doctor                  (planned, after 1.0)
 rapidcode sessions list|purge
 ```
 

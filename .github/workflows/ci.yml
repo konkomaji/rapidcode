@@ -17,8 +17,8 @@ jobs:
         node: [22, 24]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -30,9 +30,36 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
+
+  hardening:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Fuzz the parsers (20x the default iterations)
+        run: npm run fuzz
+      - name: Man page has no groff warnings
+        run: |
+          groff -man -ww -z man/rapidcode.1 2> groff.log || true
+          cat groff.log
+          test ! -s groff.log
+      - name: Completion scripts parse
+        run: |
+          npm run build
+          node dist/index.js completion bash > c.bash && bash -n c.bash
+          node dist/index.js completion zsh > c.zsh
+          node dist/index.js completion fish > c.fish
+      - name: Package contents
+        run: |
+          npm pack --dry-run --json > pack.json
+          node -e "const f=require('./pack.json')[0].files.map(x=>x.path);const bad=f.filter(p=>!/^(dist\/|man\/|LICENSE$|README\.md$|package\.json$)/.test(p));if(bad.length){console.error('unexpected files:',bad);process.exit(1)};console.log(f.length+' files ok')"

@@ -1,0 +1,182 @@
+.TH RAPIDCODE 1 "December 2026" "rapidcode" "User Commands"
+.SH NAME
+rapidcode, rcode \- terminal coding agent and control plane for Rapid Router (unofficial)
+.SH SYNOPSIS
+.B rapidcode
+[\fIoptions\fR]
+.br
+.B rapidcode \-p
+\fIprompt\fR [\fB\-\-output\-format\fR \fItext\fR|\fIjson\fR|\fIstream\-json\fR] [\fB\-\-allow\fR \fIrule\fR]...
+.br
+.B rapidcode
+\fBkeys\fR|\fBanalytics\fR|\fBrequest\fR|\fBexport\fR|\fBbatch\fR|\fBsessions\fR|\fBcompletion\fR ...
+.SH DESCRIPTION
+RapidCode is an interactive terminal agent for the Rapid Router API. It chats with any chat model,
+reads, edits and runs code in the current folder through a permission gate, switches to image, speech
+and video models mid\-session, and shows the account balance and spend as it goes.
+.PP
+RapidCode is not made or endorsed by Rapid Router.
+.PP
+Without \fB\-p\fR, RapidCode starts an interactive session. Type \fB/help\fR in it for the session
+commands, or \fB/\fR to open the command menu.
+.SH OPTIONS
+.TP
+.BR \-m ", " \-\-model " " \fIid\fR
+Start with this model (any kind: chat, image, speech, transcription, video).
+.TP
+.BR \-c ", " \-\-continue
+Resume the last session started in this folder.
+.TP
+.BR \-p ", " \-\-print " " \fIprompt\fR
+Run one prompt with no questions asked, print the answer and exit. Text piped on standard input is
+added after the prompt; with \fB\-p\fR alone, the prompt is standard input.
+.TP
+.BI \-\-output\-format " format"
+With \fB\-p\fR: \fBtext\fR (default; reply on stdout, progress on stderr), \fBjson\fR (one result
+object) or \fBstream\-json\fR (one JSON event per line).
+.TP
+.BI \-\-allow " rule"
+With \fB\-p\fR: allow tool calls matching \fIrule\fR, since nobody can approve them, for example
+\fB"bash(npm test)"\fR, \fB"edit(src/**)"\fR or \fBmcp__github\fR. Repeatable.
+.TP
+.BI \-\-permission\-mode " mode"
+\fBdefault\fR (ask before edits and commands), \fBacceptEdits\fR (edits in the project run without
+asking) or \fBplan\fR (read only).
+.TP
+.B \-\-dangerously\-skip\-permissions
+Run every tool call without asking. Deny rules still apply. Use only in a throwaway environment.
+.TP
+.BI \-\-max\-steps " n"
+Tool\-loop steps per turn (default 40).
+.TP
+.BI \-\-max\-cost " usd"
+Session spend cap: warning at 80%, stop at 100%.
+.TP
+.BI \-\-max\-turn\-cost " usd"
+Spend cap for one turn.
+.TP
+.BI \-\-cost\-tier " tier"
+\fBlow\fR, \fBmedium\fR or \fBhigh\fR: bias of the \fBrapidrouter/auto\fR model.
+.TP
+.BI \-\-route " order"
+\fBprice\fR, \fBthroughput\fR or \fBlatency\fR: provider order.
+.TP
+.B \-\-no\-tools
+Chat only: no file, shell or MCP tools.
+.TP
+.B \-\-no\-open
+Save generated media without opening it.
+.TP
+.B \-\-plain
+Use a one\-line prompt instead of the full\-screen input box.
+.TP
+.BR \-v ", " \-\-version
+Print the version.
+.TP
+.BR \-h ", " \-\-help
+Print help.
+.SH COMMANDS
+.TP
+.B keys list|create|disable|enable|delete|rotate
+Manage runtime keys. Needs a management key.
+.TP
+.B analytics
+Account usage breakdowns. Needs a management key.
+.TP
+.BI request " id"
+Cost and tokens of one request.
+.TP
+.B export
+Usage CSV for accounting (\fB\-\-days\fR, \fB\-\-from\fR/\fB\-\-to\fR, \fB\-\-out\fR).
+.TP
+.B batch submit|list|status|results|cancel
+Bulk chat completions through the Batch API.
+.TP
+.B sessions list|purge
+Saved sessions for this folder (\fB\-\-all\fR for every folder). \fBpurge\fR asks first unless
+\fB\-\-yes\fR; \fB\-\-older\-than\fR \fIdays\fR limits it.
+.TP
+.B completion bash|zsh|fish|powershell
+Print a shell completion script.
+.SH EXIT STATUS
+.TP
+.B 0
+Done.
+.TP
+.B 1
+Runtime error, or a \fB\-p\fR run that stopped early (step limit, repeated tool failures).
+.TP
+.B 2
+Usage error: bad option or value, no API key in a non\-interactive run, empty prompt.
+.TP
+.B 3
+\fB\-p\fR only: done, but a tool call was denied because nobody could approve it.
+.TP
+.B 4
+A spend cap stopped the run.
+.TP
+.B 5
+\fB\-p\fR only: the Rapid Router API or the network failed.
+.TP
+.B 130
+\fB\-p\fR only: interrupted.
+.SH ENVIRONMENT
+.TP
+.B RAPIDROUTER_API_KEY
+Runtime key (sk\-rr\-v1\-...).
+.TP
+.B RAPIDROUTER_MANAGEMENT_KEY
+Management key for \fBkeys\fR and \fBanalytics\fR.
+.TP
+.B RAPIDCODE_MODEL
+Start\-up model.
+.TP
+.B RAPIDCODE_HOME
+State folder (default \fI~/.rapidcode\fR).
+.TP
+.B RAPIDCODE_BASE_URL
+API base. Must be https, except for localhost. RapidCode prints a note when it is set.
+.TP
+.BR RAPIDCODE_MAX_COST_USD ", " RAPIDCODE_MAX_TURN_COST_USD
+Default spend caps.
+.TP
+.BR RAPIDCODE_NO_OPEN ", " RAPIDCODE_PLAIN
+Same as \fB\-\-no\-open\fR and \fB\-\-plain\fR.
+.TP
+.B NO_COLOR
+Turn off colour.
+.SH FILES
+.TP
+.I ~/.rapidcode/config.json
+User config: model, caps, hooks, MCP servers, optional key (mode 0600).
+.TP
+.I ~/.rapidcode/permissions.json
+User permission rules.
+.TP
+.I ~/.rapidcode/sessions/
+Session logs, secrets redacted.
+.TP
+.I ~/.rapidcode/trust.json
+Project rule, hook and MCP files the user trusted.
+.TP
+.IR .rapidcode/permissions.json ", " .rapidcode/hooks.json ", " .rapidcode/mcp.json
+Project files; allow rules, hooks and MCP servers apply only after a trust prompt.
+.TP
+.IR .rapidcode/commands/*.md
+Custom slash commands.
+.TP
+.IR RAPIDCODE.md ", " AGENTS.md
+Project instructions added to the system prompt.
+.SH EXAMPLES
+.nf
+rapidcode
+rapidcode \-m openai/gpt\-image\-1
+git diff | rapidcode \-p "write a commit message"
+rapidcode \-p "fix the failing test" \-\-allow "bash(npm test)" \-\-permission\-mode acceptEdits
+rapidcode sessions purge \-\-older\-than 30
+.fi
+.SH SEE ALSO
+User guide: https://github.com/konkomaji/rapidcode/tree/main/docs/guide
+.SH BUGS
+Report security issues privately as described in SECURITY.md; other bugs at
+https://github.com/konkomaji/rapidcode/issues.

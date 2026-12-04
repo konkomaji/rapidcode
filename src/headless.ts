@@ -7,6 +7,7 @@ import { isAbort } from "./core/errors.js"
 import type { Session } from "./session/session.js"
 import type { Tool } from "./tools/registry.js"
 import { runAgentTurn, type AgentDeps, type AgentUI } from "./agent/loop.js"
+import { oneLine, sanitize } from "./tui/ui.js"
 import { composeSystem } from "./project/instructions.js"
 import { countHooks, HookRunner, mergeHooks, readProjectHooks, type HookConfig } from "./hooks/hooks.js"
 import { connectAll, readProjectMcp, type McpClient, type McpServerConfig } from "./mcp/client.js"
@@ -167,24 +168,25 @@ export async function runHeadless(prompt: string, o: HeadlessOptions): Promise<n
   const ui: AgentUI = {
     onText: (s) => {
       if (format === "text") {
-        o.out.write(s)
+        // raw when piped (scripts get the exact text); escape sequences removed on a terminal
+        o.out.write((o.out as NodeJS.WriteStream).isTTY ? sanitize(s) : s)
         if (s) midLine = !s.endsWith("\n")
       } else emit({ type: "text", text: s })
     },
     onReasoning: (s) => emit({ type: "reasoning", text: s }),
     onStep: (step) => emit({ type: "step", step }),
     onToolStart: (call, summary) => {
-      if (format === "text") o.err.write(`● ${summary}\n`)
+      if (format === "text") o.err.write(`● ${oneLine(summary)}\n`)
       emit({ type: "tool_start", id: call.id, name: call.function.name, summary, arguments: call.function.arguments })
     },
     onToolEnd: (call, r) => {
       const first = (r.display ?? r.content.split("\n")[0] ?? "").slice(0, 200)
-      if (format === "text") o.err.write(`  ⎿ ${r.isError ? "error: " : ""}${first}\n`)
+      if (format === "text") o.err.write(`  ⎿ ${r.isError ? "error: " : ""}${oneLine(first)}\n`)
       emit({ type: "tool_end", id: call.id, name: call.function.name, is_error: Boolean(r.isError), output: r.content.slice(0, 4000) })
     },
     approve: async (req) => {
       denied.push({ tool: req.tool, summary: req.summary, reason: req.reason })
-      const msg = `denied ${req.summary} (${req.reason}): nobody can approve in -p mode; allow it with --allow ${req.rule ?? req.tool} or --permission-mode acceptEdits`
+      const msg = `denied ${oneLine(req.summary)} (${req.reason}): nobody can approve in -p mode; allow it with --allow ${req.rule ?? req.tool} or --permission-mode acceptEdits`
       if (format === "stream-json") emit({ type: "denied", tool: req.tool, summary: req.summary, reason: req.reason, rule: req.rule ?? null })
       else o.err.write(msg + "\n")
       return "no"

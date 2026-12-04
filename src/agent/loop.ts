@@ -2,6 +2,7 @@ import os from "node:os"
 import { StreamAborted, type ChatResult } from "../core/api.js"
 import type { Msg, ToolCall } from "../core/sse.js"
 import { decide, suggestRule, type Decision, type GateContext } from "../permissions/permissions.js"
+import { redact } from "../core/errors.js"
 import { errorResult, parseToolArgs, toolDefinitions, validate, type Risk, type TodoItem, type Tool, type ToolResult } from "../tools/registry.js"
 import type { HookRunner } from "../hooks/hooks.js"
 import type { BudgetGuard } from "../core/budget.js"
@@ -243,6 +244,8 @@ async function execute(deps: AgentDeps, p: Prepared, ui: AgentUI, signal: AbortS
   } catch (e) {
     result = errorResult((e as Error)?.message ?? String(e))
   }
+  // threat model T13: a Rapid Router key or bearer token in a file or command output never reaches the model
+  result = { ...result, content: redact(result.content) }
   if (deps.hooks?.has("PostToolUse") && !signal.aborted) {
     const h = await deps.hooks.post(tool.name, args, result, signal)
     for (const w of h.warnings) ui.warn?.(w)

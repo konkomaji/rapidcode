@@ -76,9 +76,22 @@ export function parseRule(rule: string): { kind: string; pattern?: string } | un
  * Command substitutions ($(...) and backticks) are reported so they can never be auto-allowed;
  * their contents are split too, so deny rules still see them.
  */
-export function splitCommand(cmd: string): { parts: string[]; hasSubstitution: boolean } {
+/** Characters either shell may treat as a line break: sh ends a command at \n, PowerShell also at \r. */
+const VERTICAL = /[\n\r\v\f\x85\u2028\u2029]/
+const SEPARATORS = new Set([";", "|", "&"])
+
+/**
+ * Split a shell command into the simple commands it runs, for rule matching. RapidCode runs `bash` with
+ * /bin/sh or PowerShell, whose quoting differs, so the split is conservative for both:
+ * - every separator (; | & and any line break) outside quotes starts a new part;
+ * - `needsReview` is set when the parts may not be the whole story: command substitution ($(), backticks),
+ *   a backslash before a quote or separator (sh escapes it, PowerShell does not), unquoted parentheses
+ *   (PowerShell evaluates `echo (cmd)`), or output redirected to a file (writes outside the edit tools).
+ * A command with `needsReview` is never allowed by an allow rule; it asks.
+ */
+export function splitCommand(cmd: string): { parts: string[]; needsReview: boolean; reasons: string[] } {
   const parts: string[] = []
-  let hasSubstitution = false
+  const reasons = new Set<string>()
   let cur = ""
   let q: '"' | "'" | null = null
   const push = () => {
@@ -88,10 +101,31 @@ export function splitCommand(cmd: string): { parts: string[]; hasSubstitution: b
   }
   for (let i = 0; i < cmd.length; i++) {
     const ch = cmd[i]
+    const next = cmd[i + 1] ?? ""
+    if (VERTICAL.test(ch)) {
+      // a line break ends the command even inside quotes for PowerShell's parser in some contexts; never merge across it
+      if (q) reasons.add("line break inside quotes")
+      q = null
+      push()
+      continue
+    }
     if (q) {
+      if (q === '"' && (ch === "`" || (ch === "$" && next === "("))) reasons.add("command substitution")
+      if (q === '"' && ch === "\\" && next) {
+        cur += ch + next
+        i++
+        if (next === '"' || next === "`" || next === "$") reasons.add("escaped character inside quotes")
+        continue
+      }
       if (ch === q) q = null
-      else if (q === '"' && (ch === "`" || (ch === "$" && cmd[i + 1] === "("))) hasSubstitution = true
       cur += ch
+      continue
+    }
+    if (ch === "\\" && next) {
+      if (next === '"' || next === "'" || SEPARATORS.has(next) || next === "`" || next === "$" || next === "(" || next === ")" || VERTICAL.test(next))
+        reasons.add("backslash escape")
+      cur += ch + next
+      i++
       continue
     }
     if (ch === '"' || ch === "'") {
@@ -99,22 +133,35 @@ export function splitCommand(cmd: string): { parts: string[]; hasSubstitution: b
       cur += ch
       continue
     }
-    if (ch === "`" || (ch === "$" && cmd[i + 1] === "(")) hasSubstitution = true
-    const redirect = ch === "&" && (cmd[i - 1] === ">" || cmd[i - 1] === "<" || cmd[i + 1] === ">")
-    if (!redirect && (ch === "\n" || ch === ";" || ch === "|" || ch === "&")) {
+    if (ch === "`" || (ch === "$" && next === "(")) reasons.add("command substitution")
+    if (ch === "@" && next === "(") reasons.add("command substitution")
+    if (ch === "(" || ch === ")") reasons.add("parentheses")
+    if (ch === ">") {
+      // 2>&1, >&2 and > /dev/null are fine; anything else writes a file
+      const after = cmd.slice(i + 1).replace(/^>/, "")
+      if (!/^\s*&\d/.test(after) && !/^\s*(\/dev\/null|\$null|NUL)(\s|$|[;&|])/i.test(after)) reasons.add("output redirected to a file")
+    }
+    const redirect = ch === "&" && (cmd[i - 1] === ">" || cmd[i - 1] === "<" || next === ">")
+    if (!redirect && SEPARATORS.has(ch)) {
       push()
       continue
     }
     cur += ch
   }
+  if (q) reasons.add("unclosed quote")
   push()
-  if (hasSubstitution) {
-    for (const m of cmd.matchAll(/\$\(([^()]*)\)|`([^`]*)`/g)) {
-      const inner = splitCommand(m[1] ?? m[2] ?? "")
-      parts.push(...inner.parts)
-    }
+  if (reasons.has("command substitution")) {
+    for (const m of cmd.matchAll(/\$\(([^()]*)\)|@\(([^()]*)\)|`([^`]*)`/g)) parts.push(...splitCommand(m[1] ?? m[2] ?? m[3] ?? "").parts)
   }
-  return { parts, hasSubstitution }
+  return { parts, needsReview: reasons.size > 0, reasons: [...reasons] }
+}
+
+/** Every piece between separators, ignoring quotes: used only so deny rules also catch commands hidden in quotes. */
+function naiveParts(cmd: string): string[] {
+  return cmd
+    .split(/[;|&\n\r\v\f\x85\u2028\u2029`]|\$\(|@\(|\(|\)/)
+    .map((t) => t.replace(/["'\\]/g, "").trim().replace(/\s+/g, " "))
+    .filter(Boolean)
 }
 
 function bashMatch(pattern: string, part: string): boolean {
@@ -190,11 +237,13 @@ export function decide(input: GateInput, ctx: GateContext): Decision {
 
   // 1. deny rules always win
   if (input.tool === "bash") {
-    const { parts } = splitCommand(String(input.args.command ?? ""))
+    const cmd = String(input.args.command ?? "")
+    const { parts } = splitCommand(cmd)
+    const all = [...parts, ...naiveParts(cmd)]
     for (const r of ctx.deny) {
       const pr = parseRule(r)
       if (!pr || pr.kind !== "bash") continue
-      const hit = pr.pattern === undefined ? parts[0] : parts.find((p) => bashMatch(pr.pattern!, p))
+      const hit = pr.pattern === undefined ? all[0] : all.find((p) => bashMatch(pr.pattern!, p))
       if (hit !== undefined) return { action: "deny", reason: `denied by rule ${r}` }
     }
   } else {
@@ -214,12 +263,12 @@ export function decide(input: GateInput, ctx: GateContext): Decision {
 
   // 4. allow rules
   if (input.tool === "bash") {
-    const { parts, hasSubstitution } = splitCommand(String(input.args.command ?? ""))
+    const { parts, needsReview } = splitCommand(String(input.args.command ?? ""))
     const allowed = parts.length > 0 && parts.every((p) => ctx.allow.some((r) => {
       const pr = parseRule(r)
       return pr?.kind === "bash" && (pr.pattern === undefined || bashMatch(pr.pattern, p))
     }))
-    if (allowed && !hasSubstitution) return { action: "allow", reason: "allowed by rule" }
+    if (allowed && !needsReview) return { action: "allow", reason: "allowed by rule" }
   } else {
     const r = ruleHits(ctx.allow, inp, root)
     if (r) return { action: "allow", reason: `allowed by rule ${r}` }
@@ -247,8 +296,8 @@ export function decide(input: GateInput, ctx: GateContext): Decision {
 /** The narrowest rule that would allow this call again, for "always". */
 export function suggestRule(input: GateInput, root: string): string | undefined {
   if (input.tool === "bash") {
-    const { parts, hasSubstitution } = splitCommand(String(input.args.command ?? ""))
-    return parts.length === 1 && !hasSubstitution ? `bash(${parts[0]})` : undefined
+    const { parts, needsReview } = splitCommand(String(input.args.command ?? ""))
+    return parts.length === 1 && !needsReview ? `bash(${parts[0]})` : undefined
   }
   if (input.tool.startsWith("mcp__")) return input.tool
   if (!input.paths.length) return undefined

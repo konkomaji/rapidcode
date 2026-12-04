@@ -175,6 +175,10 @@ Deliverables
 - Signed releases with npm provenance, SBOM, reproducible build notes
 - Man page and shell completions
 
+**Status:** in progress.
+- Done: security review ([review 2026-12](security/review-2026-12.md): one high, three medium and four low findings, all fixed); a seeded fuzz suite for the SSE decoder, chunk accumulator, tool arguments, command splitter and terminal output, run at 12,000 iterations per property in CI; QA script and terminal matrix ([manual-qa.md](sop/manual-qa.md)); release workflow with SHA-pinned actions, a CycloneDX SBOM, `SHA256SUMS`, build attestation and npm provenance; reproducible tarball; man page; completions for bash, zsh, fish and PowerShell; `rapidcode sessions list|purge`.
+- Open: run the QA script on all three OSes; external review of the permission gate; two release candidates.
+
 **Gate for 1.0:** all acceptance criteria above met, no open high-severity security issue, two release candidates with no regressions.
 
 ## Working agreements

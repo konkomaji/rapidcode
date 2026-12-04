@@ -33,7 +33,7 @@ import { composeSystem, type InstructionFile } from "../project/instructions.js"
 import { connectAll, readProjectMcp, type McpClient, type McpServerConfig } from "../mcp/client.js"
 import { expandTemplate, loadCustomCommands, type CustomCommand } from "../project/commands.js"
 import { countHooks, HOOK_EVENTS, HookRunner, mergeHooks, readProjectHooks, type HookConfig } from "../hooks/hooks.js"
-import { c, num, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
+import { c, num, oneLine, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
 
 export interface ReplOptions {
   client: Client
@@ -349,7 +349,7 @@ export class Repl implements CommandHost {
     if (!this.mcp.length) return ["no MCP servers running. Add them under mcpServers in ~/.rapidcode/config.json or in .rapidcode/mcp.json"]
     return this.mcp.flatMap((m) => [
       `  ${m.name.padEnd(16)} ${m.closed ? c.red("stopped") : c.green("running")}  ${m.tools.length} tools  ${c.dim(m.config.source)}`,
-      ...m.tools.map((t) => c.dim(`    ${t.name}${t.description ? "  " + t.description.replace(/\s+/g, " ").slice(0, 70) : ""}`)),
+      ...m.tools.map((t) => c.dim(`    ${oneLine(t.name)}${t.description ? "  " + oneLine(t.description).replace(/\s+/g, " ").slice(0, 70) : ""}`)),
     ])
   }
 
@@ -720,7 +720,7 @@ export class Repl implements CommandHost {
       onToolStart: (_call, summary) => {
         stop()
         endLine()
-        this.print(`  ${c.cyan("●")} ${summary}`)
+        this.print(`  ${c.cyan("●")} ${oneLine(summary)}`)
         stop = spinner("running")
       },
       onToolEnd: (_call, r) => {
@@ -772,7 +772,7 @@ export class Repl implements CommandHost {
   }
 
   private async approve(req: ApprovalRequest): Promise<ApprovalAnswer> {
-    this.print(`  ${c.yellow("?")} ${c.bold(sanitize(req.summary))}  ${c.dim(`(${req.reason})`)}`)
+    this.print(`  ${c.yellow("?")} ${c.bold(oneLine(req.summary))}  ${c.dim(`(${req.reason})`)}`)
     if (req.detail) {
       for (const l of sanitize(req.detail).split("\n")) {
         this.print("    " + (l.startsWith("- ") ? c.red(l) : l.startsWith("+ ") ? c.green(l) : c.dim(l)))

@@ -13,6 +13,8 @@ Usage:
   rapidcode request <id>        cost and tokens of one request
   rapidcode export [opts]       usage CSV for accounting (--days, --from/--to, --out)
   rapidcode batch <command>     bulk chat completions via the Batch API
+  rapidcode sessions list|purge saved sessions for this folder (--all: every folder)
+  rapidcode completion <shell>  completion script for bash, zsh, fish or powershell
   rapidcode -p "<prompt>"       one prompt, no questions; output on stdout (also reads stdin)
 
 Options:
@@ -51,7 +53,7 @@ In the session, /help lists commands. Switching model keeps the conversation.
 Exit codes: 0 ok, 1 runtime error, 2 usage error, 4 the session ended at a spend cap.
 `
 
-const SUBCOMMANDS = ["keys", "analytics", "request", "export", "batch"]
+const SUBCOMMANDS = ["keys", "analytics", "request", "export", "batch", "sessions", "completion"]
 
 /** keys, analytics, request, export: one-shot account commands, no session. */
 async function subcommand(name: string, argv: string[]): Promise<number> {
@@ -70,6 +72,8 @@ async function subcommand(name: string, argv: string[]): Promise<number> {
     },
   }
   try {
+    if (name === "sessions") return await (await import("./commands/sessions.js")).sessionsCommand(argv, io)
+    if (name === "completion") return (await import("./commands/completion.js")).completionCommand(argv, (s) => process.stdout.write(s), io.err)
     const base = resolveBase()
     const cfg = loadConfig()
     if (name === "request") {
@@ -131,7 +135,7 @@ async function main(): Promise<number> {
     return 2
   }
 
-  const { resolveBase, loadConfig, loadProjectSettings, resolveKey, resolveStartModel, resolveLimits, resolveLowBalance } = await import("./core/config.js")
+  const { resolveBase, loadConfig, loadProjectSettings, resolveKey, resolveStartModel, resolveLimits, resolveLowBalance, DEFAULT_BASE } = await import("./core/config.js")
   const { BudgetGuard, BalanceWatch, balanceInr } = await import("./core/budget.js")
   const { Client } = await import("./core/api.js")
   const { getCatalog, findExact } = await import("./core/catalog.js")
@@ -148,6 +152,8 @@ async function main(): Promise<number> {
     process.stderr.write((e as Error).message + "\n")
     return 2
   }
+  // threat model T4: say where the key goes when it is not the default host
+  if (base !== DEFAULT_BASE.replace(/\/$/, "")) process.stderr.write(`note: RAPIDCODE_BASE_URL is set; requests and your key go to ${base}\n`)
   const cwd = process.cwd()
   const cfg = loadConfig()
   const limits = resolveLimits(args, cfg)
