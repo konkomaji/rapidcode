@@ -152,6 +152,8 @@ Deliverables
 - Presets: `/preset <slug>` calls Rapid Router presets by name
 - Hooks: shell commands on events (pre-tool, post-tool, session-start), off unless configured
 
+**Status:** implemented on `main` (2026-12-04). `src/project/instructions.ts` (RAPIDCODE.md/AGENTS.md, root to cwd, user file, 20/40 KB caps), `/init` (agent writes it; `--template` outline), `/memory`; `src/project/commands.ts` (custom commands, namespaces, templates); `src/hooks/hooks.ts` (SessionStart, PreToolUse, PostToolUse; JSON on stdin, RAPIDCODE_* env, exit 2 semantics; project `.rapidcode/hooks.json` trusted per content hash); `/preset` via `@preset/` model forms (listing presets is session-only upstream, so `/preset` links to the dashboard). Session save, `/resume` and `--continue` were done in M1. Tests: `test/unit/project.test.ts`, `test/integration/project.test.ts`. Open: `rapidcode sessions list|purge` subcommand.
+
 ## M7. Headless and extensibility
 
 Deliverables

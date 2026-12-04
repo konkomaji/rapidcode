@@ -103,6 +103,7 @@ Type a request. The agent reads files on its own and asks before it edits a file
 | `/chat` | back to the last chat model |
 | `/context`, `/compact [focus]` | context meter; summarise older turns (also automatic at 80% of the model window) |
 | `/cost` | spend by model, cache hit rate |
+| `/init`, `/memory`, `/preset`, `/<your command>` | project instructions (`RAPIDCODE.md`), Rapid Router presets, custom commands from `.rapidcode/commands` |
 | `/compare`, `/tier`, `/route`, `/cache`, `/batch` | side-by-side answers, auto-router tier, provider order, response cache, bulk jobs |
 | `/resume`, `/clear [--purge]` | earlier sessions; start fresh |
 | `/permissions [mode]` | show rules; switch `default`, `acceptEdits` or `plan` |
@@ -127,6 +128,7 @@ Permission rules go in `.rapidcode/permissions.json`, for example `{ "allow": ["
 | [Models and memory](docs/guide/models-and-memory.md) | model switching, compaction, saved sessions |
 | [Images, speech, video and voice](docs/guide/media.md) | one-shot media commands, image edit, video resume, voice chat |
 | [Tools and permissions](docs/guide/tools-and-permissions.md) | agent tools, modes, approvals, rule files, project trust |
+| [Project memory, custom commands, hooks, presets](docs/guide/project.md) | `RAPIDCODE.md`, `/init`, `/memory`, `.rapidcode/commands`, hooks, `/preset` |
 | [Saving tokens, time and money](docs/guide/efficiency.md) | prompt caching, auto router, `/compare`, response cache, batches |
 | [Spending and balance](docs/guide/spending.md) | spend caps, low-balance warning, top-up from the terminal |
 | [Keys, analytics, requests, export](docs/guide/account.md) | managing runtime keys, reading account analytics and exporting usage from the shell |

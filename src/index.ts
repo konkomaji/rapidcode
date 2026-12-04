@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // RapidCode entry point: argument parsing and start-up. The interactive session lives in tui/repl.ts.
+import { parseHooks } from "./hooks/hooks.js"
 import { VERSION } from "./version.js"
 import { parseArgs } from "./args.js"
 
@@ -189,6 +190,7 @@ async function main(): Promise<number> {
   const budget = new BudgetGuard({ maxCost: limits.maxCost, maxTurnCost: limits.maxTurnCost })
   if (budget.active) notes.push(budget.describe().map((l) => l.trim().replace(/\s+/g, " ")).join(" · "))
   const { parseTier, parseSort } = await import("./core/routing.js")
+  const userHooks = parseHooks(cfg.hooks, "user")
   const repl = new Repl({
     client,
     session,
@@ -211,6 +213,8 @@ async function main(): Promise<number> {
     compareModels: Array.isArray(cfg.compareModels) ? cfg.compareModels.filter((m): m is string => typeof m === "string") : undefined,
     openOutputs: args.noOpen || process.env.RAPIDCODE_NO_OPEN ? false : undefined,
     plain: args.plain || Boolean(process.env.RAPIDCODE_PLAIN),
+    hooks: userHooks.hooks,
+    hookErrors: userHooks.errors,
     balance: new BalanceWatch(async () => balanceInr(await client.data("/credits", undefined, "GET")), resolveLowBalance(cfg)),
   })
   repl.banner()

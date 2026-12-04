@@ -10,6 +10,7 @@ How to install, run and configure RapidCode. This guide describes what works on 
 | [Images, speech, video and voice](media.md) | one-shot media commands, files, video, costs |
 | [Models and memory](models-and-memory.md) | switching models, media models, compaction, resuming sessions |
 | [Tools and permissions](tools-and-permissions.md) | letting the agent read, edit and run commands safely |
+| [Project memory, custom commands, hooks, presets](project.md) | `RAPIDCODE.md`, `/init`, `/memory`, `.rapidcode/commands`, hooks, `/preset` |
 | [Saving tokens, time and money](efficiency.md) | prompt caching, auto router, `/compare`, response cache, batches |
 | [Spending and balance](spending.md) | setting spend caps, low-balance warning, topping up |
 | [Keys, analytics, requests, export](account.md) | managing runtime keys, account analytics, one request's cost, usage CSV |
@@ -28,5 +29,5 @@ For how RapidCode is built (architecture, Rapid Router contract, security model)
 | M4 media: one-shot commands, image edit, video resume, voice | done (live smoke run still to do) |
 | M5 efficiency: `/compare`, batch, cache controls | done (live cache benchmark still to run) |
 | Full terminal interface: input box, live balance status bar, `/` menu | done (`--plain` keeps the old prompt) |
-| M6 project memory, custom commands, hooks | partly (session resume done) |
+| M6 project memory, custom commands, hooks, presets | done |
 | M7 headless `-p` and MCP | planned |

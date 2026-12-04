@@ -51,6 +51,7 @@ Written with mode 0600. All keys are optional; unknown keys are kept when RapidC
 | `costTier` | `low`, `medium` or `high` for `rapidrouter/auto` ([Efficiency](efficiency.md)) | no |
 | `providerSort` | `price`, `throughput` or `latency` | no |
 | `compareModels` | the model list `/compare` uses without `--models` | on every `/compare --models` |
+| `hooks` | shell commands on `SessionStart`, `PreToolUse`, `PostToolUse` ([Project](project.md#hooks)) | no |
 | `maxCost` | session spend cap in USD ([Spending](spending.md)) | no |
 | `maxTurnCost` | per-turn spend cap in USD | no |
 | `lowBalanceInr` | warn before a turn when the balance is under this many rupees; default 100, `0` turns it off | no |
@@ -71,9 +72,12 @@ Only `model` is read. Keys, base URLs, permissions and spend caps in this file a
 | `~/.rapidcode/catalog.json` | model catalog cache, refreshed after 6 hours |
 | `~/.rapidcode/sessions/*.jsonl` | session logs, secrets redacted (folder 0700, files 0600) |
 | `~/.rapidcode/permissions.json` | your permission rules |
-| `~/.rapidcode/trust.json` | which project rule files you trusted |
+| `~/.rapidcode/trust.json` | which project rule and hook files you trusted |
 | `<project>/.rapidcode/permissions.json` | project permission rules |
 | `<project>/.rapidcode/settings.json` | project model choice |
+| `<project>/.rapidcode/hooks.json` | project hooks, run only after you trust the file ([Project](project.md#hooks)) |
+| `<project>/.rapidcode/commands/*.md`, `~/.rapidcode/commands/*.md` | custom slash commands |
+| `RAPIDCODE.md` (project folders), `~/.rapidcode/RAPIDCODE.md` | instructions added to the system prompt (`AGENTS.md` is read when there is no `RAPIDCODE.md`) |
 | `<project>/rapidcode-output/` | generated images, audio and video |
 
 Add `rapidcode-output/` to your project's `.gitignore`.

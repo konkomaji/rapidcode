@@ -1,4 +1,10 @@
+import fs from "node:fs"
+import path from "node:path"
 import type { Client } from "../core/api.js"
+import { ApiError } from "../core/errors.js"
+import { SITE } from "../core/config.js"
+import { addNote, INIT_PROMPT, INIT_TEMPLATE, type InstructionFile } from "../project/instructions.js"
+import type { CustomCommand } from "../project/commands.js"
 import { describe, findExact, KINDS, search, type Entry, type Kind } from "../core/catalog.js"
 import { COMPACT_AT, estimateMessages, windowOf } from "../context/context.js"
 import { SYSTEM_PROMPT } from "../agent/turn.js"
@@ -35,6 +41,28 @@ export interface CommandHost {
   prefs: RoutePrefs
   /** Run one media request (image, speech, ...) without changing the current model. */
   oneShot(kind: MediaKind, args: string): Promise<void>
+  /** Folder the session works in. */
+  projectDir: string
+  /** Whether the agent has tools this session (and the model supports them). */
+  toolsOn(): boolean
+  /** Send a message as if the user typed it. */
+  runPrompt(text: string): Promise<void>
+  instructionFiles(): InstructionFile[]
+  /** Reread RAPIDCODE.md files and rebuild the system prompt. */
+  reloadInstructions(): void
+  customCommands(): CustomCommand[]
+  /** Model in use before /preset switched to a preset, for /preset off. */
+  presetFrom?: string
+}
+
+const kb = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`)
+const PRESET_SLUG = /^[a-z0-9][a-z0-9_.-]*$/i
+
+/** Model id without a preset part: "a/b@preset/x" -> "a/b", "@preset/x" -> undefined. */
+export function basePresetModel(id: string): string | undefined {
+  if (id.startsWith("@preset/")) return undefined
+  const i = id.indexOf("@preset/")
+  return i === -1 ? id : id.slice(0, i)
 }
 
 export type CommandResult = "exit" | void
@@ -135,6 +163,11 @@ export const COMMANDS: Command[] = [
     summary: "list commands",
     run(h) {
       for (const cmd of COMMANDS) h.print(`  ${cmd.usage.padEnd(30)} ${c.dim(cmd.summary)}`)
+      const custom = h.customCommands()
+      if (custom.length) {
+        h.print(c.bold("  Custom commands") + c.dim("  (.rapidcode/commands, ~/.rapidcode/commands)"))
+        for (const cc of custom) h.print(`  ${("/" + cc.name).padEnd(30)} ${c.dim(`${cc.description}${cc.scope === "user" ? " (user)" : ""}`)}`)
+      }
       h.print(c.dim("  End a line with \\ to continue it. Start a message with // to send a literal leading /."))
       h.print(c.dim("  Ctrl+C aborts a reply; Ctrl+C twice or Ctrl+D at an empty prompt exits."))
     },
@@ -347,6 +380,99 @@ export const COMMANDS: Command[] = [
     summary: "start a fresh conversation (--purge deletes the log)",
     run(h, args) {
       h.resetSession(args.includes("--purge"))
+    },
+  },
+  {
+    name: "init",
+    usage: "/init [--template]",
+    summary: "create RAPIDCODE.md: the model reads the project and writes it (--template: blank outline)",
+    async run(h, args) {
+      const file = path.join(h.projectDir, "RAPIDCODE.md")
+      if (args.includes("--template") || !h.toolsOn()) {
+        if (fs.existsSync(file)) return h.print(`RAPIDCODE.md already exists. Edit it, or ${h.toolsOn() ? "run /init without --template to have the model improve it" : "turn tools on to have the model improve it"}.`)
+        fs.writeFileSync(file, INIT_TEMPLATE)
+        h.reloadInstructions()
+        h.print(`created RAPIDCODE.md (outline). Fill it in; it goes into every request in this folder.`)
+        if (!h.toolsOn()) h.print(c.dim("  tools are off, so the model cannot read the project to write it for you"))
+        return
+      }
+      if (h.session.kind !== "chat") return h.print("switch to a chat model first (/chat)")
+      await h.runPrompt(INIT_PROMPT)
+      h.reloadInstructions()
+      const f = h.instructionFiles().find((x) => path.resolve(x.path) === path.resolve(file))
+      if (f) h.print(c.dim(`RAPIDCODE.md loaded (${kb(f.bytes)}); every request from now on includes it`))
+    },
+  },
+  {
+    name: "memory",
+    usage: "/memory [add <note> | reload]",
+    summary: "instruction files in use (RAPIDCODE.md); add a note to ./RAPIDCODE.md",
+    run(h, args) {
+      const [sub, ...rest] = args.split(/\s+/)
+      if (sub === "add") {
+        const note = rest.join(" ").trim()
+        if (!note) return h.print("usage: /memory add <note>")
+        const file = addNote(h.projectDir, note)
+        h.reloadInstructions()
+        return h.print(`added to ${path.relative(h.projectDir, file) || file}; included from the next request (the prompt cache restarts once)`)
+      }
+      if (sub === "reload") h.reloadInstructions()
+      else if (sub) return h.print("usage: /memory [add <note> | reload]")
+      const files = h.instructionFiles()
+      if (!files.length) {
+        h.print("no instruction files. /init creates RAPIDCODE.md for this project; ~/.rapidcode/RAPIDCODE.md applies to every project.")
+        return
+      }
+      for (const f of files) {
+        const where = f.scope === "user" ? "~/.rapidcode/RAPIDCODE.md" : path.relative(h.projectDir, f.path) || f.path
+        h.print(`  ${f.scope.padEnd(8)} ${where.replace(/\\/g, "/").padEnd(32)} ${c.dim(kb(f.bytes) + (f.truncated ? ", cut at 20 KB" : ""))}`)
+      }
+      if (sub === "reload") h.print(c.dim("  reloaded"))
+    },
+  },
+  {
+    name: "preset",
+    usage: "/preset [slug [--keep-model] | off]",
+    summary: "use a Rapid Router preset (model, sampling, routing set in the dashboard)",
+    async run(h, args) {
+      const words = args.split(/\s+/).filter(Boolean)
+      const keep = words.includes("--keep-model")
+      const slug = words.find((w) => !w.startsWith("--"))
+      if (!slug) {
+        try {
+          const d = await h.client.data<any>("/presets", undefined, "GET")
+          const list: any[] = Array.isArray(d) ? d : Array.isArray(d?.data) ? d.data : Array.isArray(d?.presets) ? d.presets : []
+          const slugs = list.map((p) => (typeof p === "string" ? p : p?.slug)).filter((x): x is string => typeof x === "string")
+          if (!slugs.length) h.print("no presets on this account. Create one in the dashboard: " + `${SITE}/dashboard/presets`)
+          for (const x of slugs) h.print(`  ${x}`)
+        } catch (e) {
+          if (e instanceof ApiError && (e.status === 401 || e.status === 403 || e.status === 404))
+            h.print(`listing presets needs the dashboard (${SITE}/dashboard/presets); an API key cannot list them. Use /preset <slug>.`)
+          else h.print(c.red(`could not list presets: ${(e as Error).message}`))
+        }
+        if (h.presetFrom) h.print(c.dim(`  in use: ${h.session.model.id}; /preset off returns to ${h.presetFrom}`))
+        return
+      }
+      if (slug === "off") {
+        if (!h.presetFrom) return h.print("no preset in use")
+        const back = findExact(h.catalog, h.presetFrom) ?? { id: h.presetFrom, kind: "chat" as const }
+        h.presetFrom = undefined
+        return h.switchModel(back)
+      }
+      if (!PRESET_SLUG.test(slug)) return h.print(`"${slug}" is not a preset slug (letters, digits, - _ .)`)
+      const cur = h.session.kind === "chat" ? h.session.model : (findExact(h.catalog, h.session.lastChatModel) ?? { id: h.session.lastChatModel, kind: "chat" as const })
+      const base = basePresetModel(cur.id)
+      if (keep && !base) return h.print("--keep-model needs a fixed model first (/model <id>), not a preset")
+      const id = keep ? `${base}@preset/${slug}` : `@preset/${slug}`
+      if (!cur.id.includes("@preset/")) h.presetFrom = cur.id
+      h.switchModel(keep ? { ...cur, id } : { id, kind: "chat" })
+      h.print(
+        c.dim(
+          keep
+            ? `  ${base} with preset ${slug}: sampling and routing from the preset; RapidCode's system prompt still applies`
+            : `  preset ${slug} picks the model, sampling and routing; RapidCode's system prompt still applies. /preset off goes back`,
+        ),
+      )
     },
   },
   {

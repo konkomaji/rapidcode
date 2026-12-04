@@ -11,11 +11,13 @@ import { compactHistory, SYSTEM_PROMPT } from "../agent/turn.js"
 import { buildSystemPrompt, runAgentTurn, type AgentDeps, type AgentUI, type ApprovalAnswer, type ApprovalRequest } from "../agent/loop.js"
 import { COMMANDS, commandNames, findCommand, parseSlash, suggest, type CommandHost } from "../commands/slash.js"
 import {
+  contentTrusted,
   gateContext,
   loadPermissionState,
   MODES,
   projectRulesPath,
   saveProjectAllow,
+  trustContent,
   trustProject,
   type Mode,
   type PermissionState,
@@ -27,7 +29,10 @@ import { ONE_SHOT, type MediaKind } from "../modalities/media.js"
 import type { RoutePrefs } from "../core/routing.js"
 import { explain } from "./errors.js"
 import { Screen, type LineSource } from "./screen.js"
-import { c, num, sanitize, shortCwd, spinner, usd } from "./ui.js"
+import { instructionsBlock, loadInstructions, type InstructionFile } from "../project/instructions.js"
+import { expandTemplate, loadCustomCommands, type CustomCommand } from "../project/commands.js"
+import { countHooks, HOOK_EVENTS, HookRunner, mergeHooks, readProjectHooks, type HookConfig } from "../hooks/hooks.js"
+import { c, num, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
 
 export interface ReplOptions {
   client: Client
@@ -69,6 +74,10 @@ export interface ReplOptions {
   plain?: boolean
   /** How often the status bar refetches the balance while idle; 0 turns it off. */
   balancePollMs?: number
+  /** Hooks from the user's config (trusted); project hooks come from .rapidcode/hooks.json after a trust prompt. */
+  hooks?: HookConfig
+  /** Problems found in the user's hook config, shown at start. */
+  hookErrors?: string[]
 }
 
 /** Queue of input lines so piped input and interactive input behave the same. */
@@ -135,6 +144,11 @@ export class Repl implements CommandHost {
   catalog: Entry[]
   private lines: LineSource
   private screen?: Screen
+  private instructions: InstructionFile[] = []
+  private hookContext = ""
+  private hookRunner?: HookRunner
+  private custom: CustomCommand[] = []
+  presetFrom?: string
   private balanceTimer?: NodeJS.Timeout
   private out: Writable
   private busy?: AbortController
@@ -159,7 +173,9 @@ export class Repl implements CommandHost {
     void opts.balance?.refresh()
     this.mode = opts.mode ?? "default"
     this.perms = loadPermissionState(opts.cwd)
-    this.system = this.tools.length ? buildSystemPrompt({ cwd: opts.cwd, toolsEnabled: true }) : SYSTEM_PROMPT
+    this.system = SYSTEM_PROMPT
+    this.rebuildSystem()
+    this.custom = loadCustomCommands(opts.cwd)
     this.out = opts.output ?? process.stdout
     const input = opts.input ?? process.stdin
     const terminal = Boolean((input as NodeJS.ReadStream).isTTY && (this.out as NodeJS.WriteStream).isTTY)
@@ -168,7 +184,7 @@ export class Repl implements CommandHost {
         input: input as NodeJS.ReadStream,
         output: this.out as NodeJS.WriteStream,
         status: () => this.statusLine(),
-        commands: () => COMMANDS.map((cmd) => ({ name: cmd.name, hint: cmd.summary })),
+        commands: () => this.menuItems(),
         onInterrupt: () => this.interrupt(),
         busy: () => Boolean(this.busy),
         placeholder: "Ask anything · / for commands · Alt+Enter for a new line",
@@ -212,6 +228,86 @@ export class Repl implements CommandHost {
 
   ask(prompt: string): Promise<string | null> {
     return this.lines.next(prompt)
+  }
+
+  get projectDir(): string {
+    return this.opts.cwd
+  }
+
+  toolsOn(): boolean {
+    return this.tools.length > 0 && this.session.model.tools !== false
+  }
+
+  async runPrompt(text: string): Promise<void> {
+    if (this.session.kind === "chat") await this.chat(text)
+    else await this.mediaPrompt(text)
+  }
+
+  instructionFiles(): InstructionFile[] {
+    return this.instructions
+  }
+
+  reloadInstructions(): void {
+    this.rebuildSystem()
+  }
+
+  customCommands(): CustomCommand[] {
+    return this.custom
+  }
+
+  /** System prompt: base rules, environment, RAPIDCODE.md files, SessionStart hook output. Stable within a session so prompt caching holds. */
+  private rebuildSystem(): void {
+    this.instructions = loadInstructions(this.opts.cwd)
+    const extra = [instructionsBlock(this.instructions, this.opts.cwd)]
+    if (this.hookContext) extra.push(`Notes from the user's SessionStart hooks:\n${this.hookContext}`)
+    this.system = this.tools.length
+      ? buildSystemPrompt({ cwd: this.opts.cwd, toolsEnabled: true, extra })
+      : [SYSTEM_PROMPT, ...extra.filter(Boolean)].join("\n\n")
+  }
+
+  private menuItems() {
+    return [
+      ...COMMANDS.map((cmd) => ({ name: cmd.name, hint: cmd.summary })),
+      ...this.custom.filter((cc) => !findCommand(cc.name)).map((cc) => ({ name: cc.name, hint: `${cc.description} ${c.dim(`(${cc.scope})`)}` })),
+    ]
+  }
+
+  private async runCustom(cc: CustomCommand, args: string): Promise<void> {
+    const text = expandTemplate(cc.template, args)
+    this.print(c.dim(`  /${cc.name} -> ${trunc(text, 100)}`))
+    await this.runPrompt(text)
+  }
+
+  /** User hooks always; project hooks once the user trusts this exact file. Then SessionStart. */
+  private async setupHooks(): Promise<void> {
+    for (const e of this.opts.hookErrors ?? []) this.print(c.yellow(`  hooks in config.json: ${e}`))
+    const proj = readProjectHooks(this.opts.cwd)
+    for (const e of proj.errors) this.print(c.yellow(`  .rapidcode/hooks.json: ${e}`))
+    let project: HookConfig = {}
+    if (proj.raw !== undefined && countHooks(proj.hooks)) {
+      if (contentTrusted(this.opts.cwd, "hooks", proj.raw)) project = proj.hooks
+      else {
+        this.print(c.yellow("This project's .rapidcode/hooks.json wants to run shell commands:"))
+        for (const ev of HOOK_EVENTS) for (const h of proj.hooks[ev] ?? []) this.print(`  ${ev}${h.matcher ? ` (${h.matcher})` : ""}: ${sanitize(h.command)}`)
+        const ans = await this.ask("Run these hooks in this folder? [y/N] ")
+        if (/^y(es)?$/i.test(ans?.trim() ?? "")) {
+          trustContent(this.opts.cwd, "hooks", proj.raw)
+          project = proj.hooks
+          this.print(c.dim("trusted; editing the file asks again"))
+        } else this.print(c.dim("project hooks ignored for this session"))
+      }
+    }
+    const all = mergeHooks(this.opts.hooks ?? {}, project)
+    this.hookRunner = countHooks(all) ? new HookRunner(all, { cwd: this.opts.cwd, sessionId: () => this.session.id }) : undefined
+    if (!this.hookRunner?.has("SessionStart")) return
+    const stop = spinner("running SessionStart hooks")
+    const r = await this.hookRunner.sessionStart().finally(stop)
+    for (const w of r.warnings) this.print(c.yellow("  " + w))
+    if (r.context) {
+      this.hookContext = r.context
+      this.rebuildSystem()
+      this.print(c.dim(`  SessionStart hooks added ${num(r.context.length)} characters of context`))
+    }
   }
 
   switchModel(e: Entry): void {
@@ -361,6 +457,7 @@ export class Repl implements CommandHost {
       gate: () => gateContext(this.perms, this.mode, this.opts.cwd, this.sessionAllow),
       onAlwaysRule: (rule) => this.rememberRule(rule),
       prefs: () => this.prefs,
+      hooks: this.hookRunner,
     }
   }
 
@@ -429,6 +526,7 @@ export class Repl implements CommandHost {
   }
 
   private async readInput(): Promise<string | null> {
+    this.custom = loadCustomCommands(this.opts.cwd)
     let line = await this.lines.next(this.promptText(), true)
     if (line === null) return null
     const parts: string[] = []
@@ -446,6 +544,11 @@ export class Repl implements CommandHost {
     this.print(`  model ${c.cyan(s.model.id)} ${c.dim(`[${s.kind}]`)}   cwd ${shortCwd(this.opts.cwd)}`)
     if (s.history.length) this.print(c.dim(`  resumed ${s.history.length} messages · ${usd(s.totalCost)} spent so far`))
     for (const n of this.opts.notes ?? []) this.print(c.yellow("  " + n))
+    if (this.instructions.length) {
+      const names = this.instructions.map((f) => (f.scope === "user" ? "~/.rapidcode/RAPIDCODE.md" : path.relative(this.opts.cwd, f.path).replace(/\\/g, "/")))
+      this.print(c.dim(`  instructions ${names.join(", ")}`))
+    }
+    if (this.custom.length) this.print(c.dim(`  ${this.custom.length} custom command${this.custom.length === 1 ? "" : "s"}: ${this.custom.slice(0, 6).map((x) => "/" + x.name).join(" ")}${this.custom.length > 6 ? " …" : ""}`))
     if (this.tools.length) {
       this.print(`  tools ${s.model.tools === false ? c.yellow("off: this model has no tool support (chat only)") : `on · permission mode ${modeLabel(this.mode)}`}`)
       if (this.mode === "yolo") this.print(c.red("  YOLO MODE: every tool call runs without asking, including shell commands."))
@@ -466,6 +569,7 @@ export class Repl implements CommandHost {
     }
     try {
       await this.checkTrust()
+      await this.setupHooks()
       for (;;) {
         const raw = await this.readInput()
         if (raw === null) break
@@ -514,7 +618,9 @@ export class Repl implements CommandHost {
     const { name, args } = parseSlash(line)
     const cmd = findCommand(name)
     if (!cmd) {
-      const s = suggest(name, commandNames())
+      const cc = this.custom.find((x) => x.name === name)
+      if (cc) return this.runCustom(cc, args)
+      const s = suggest(name, [...commandNames(), ...this.custom.map((x) => x.name)])
       this.print(`unknown command /${name}.${s ? ` Did you mean /${s}?` : ""} See /help.`)
       return
     }
@@ -669,6 +775,7 @@ export class Repl implements CommandHost {
     } else parts.push("usage not reported")
     if (steps > 1 || toolCalls) parts.push(`${steps} steps, ${toolCalls} tool calls`)
     parts.push(`session ${usd(this.session.totalCost)}`)
+    if (r?.preset) parts.push(`preset ${r.preset.slug}${r.preset.version !== undefined ? ` v${r.preset.version}` : ""}`)
     if (r?.autoChosen) parts.push(`auto${r.autoBucket ? ` (${r.autoBucket}${this.prefs.costTier ? ", " + this.prefs.costTier : ""})` : ""} -> ${r.autoChosen}`)
     if (r?.cacheStatus === "hit" || r?.cacheStatus === "hit-hangup") parts.push(c.green("response cache hit, billed $0"))
     else if (r?.cacheStatus === "miss") parts.push("response cache miss, stored")

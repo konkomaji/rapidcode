@@ -74,21 +74,51 @@ function killTree(pid: number | undefined): void {
   }
 }
 
-export function runShell(cmd: string, opts: { cwd: string; signal?: AbortSignal; timeoutMs: number }): Promise<{ out: string; code: number | null; timedOut: boolean; aborted: boolean }> {
+/**
+ * PowerShell -Command exits 1 for any failure; keep the last native program's own exit code instead,
+ * so hooks can return 2 and the model sees real codes.
+ */
+export function psExitCode(cmd: string): string {
+  return `${cmd}\n$__ok = $?; if ($__ok) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }`
+}
+
+export interface ShellResult {
+  /** stdout and stderr interleaved, as a terminal would show them. */
+  out: string
+  stdout: string
+  stderr: string
+  code: number | null
+  timedOut: boolean
+  aborted: boolean
+}
+
+export function runShell(
+  cmd: string,
+  opts: { cwd: string; signal?: AbortSignal; timeoutMs: number; input?: string; env?: Record<string, string> },
+): Promise<ShellResult> {
   return new Promise((resolve) => {
     const win = process.platform === "win32"
     const child = win
-      ? spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", cmd], { cwd: opts.cwd, env: childEnv(), windowsHide: true })
-      : spawn("/bin/sh", ["-c", cmd], { cwd: opts.cwd, env: childEnv(), detached: true })
+      ? spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", psExitCode(cmd)], { cwd: opts.cwd, env: { ...childEnv(), ...opts.env }, windowsHide: true })
+      : spawn("/bin/sh", ["-c", cmd], { cwd: opts.cwd, env: { ...childEnv(), ...opts.env }, detached: true })
     let out = ""
+    let stdout = ""
+    let stderr = ""
     let timedOut = false
     let aborted = false
     const add = (d: Buffer) => {
       if (out.length < 200_000) out += d.toString()
     }
-    child.stdout?.on("data", add)
-    child.stderr?.on("data", add)
-    child.stdin?.end()
+    child.stdout?.on("data", (d: Buffer) => {
+      add(d)
+      if (stdout.length < 200_000) stdout += d.toString()
+    })
+    child.stderr?.on("data", (d: Buffer) => {
+      add(d)
+      if (stderr.length < 200_000) stderr += d.toString()
+    })
+    child.stdin?.on("error", () => {})
+    child.stdin?.end(opts.input ?? "")
     const timer = setTimeout(() => {
       timedOut = true
       killTree(child.pid)
@@ -102,7 +132,7 @@ export function runShell(cmd: string, opts: { cwd: string; signal?: AbortSignal;
     const done = (code: number | null, extra = "") => {
       clearTimeout(timer)
       opts.signal?.removeEventListener("abort", onAbort)
-      resolve({ out: out + extra, code, timedOut, aborted })
+      resolve({ out: out + extra, stdout, stderr: stderr + extra, code, timedOut, aborted })
     }
     child.on("error", (e) => done(null, `\n${e.message}`))
     child.on("close", (code) => done(code))

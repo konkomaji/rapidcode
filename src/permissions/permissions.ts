@@ -296,6 +296,18 @@ export function loadPermissionState(cwd: string): PermissionState {
   return { user, project, projectTrusted: trusted, projectNeedsTrust: widens && !trusted }
 }
 
+/** Whether the user approved exactly this content of a project file of the given kind (hooks, for example). */
+export function contentTrusted(cwd: string, kind: string, raw: string): boolean {
+  return readTrust()[sha(path.resolve(cwd).toLowerCase() + "#" + kind)] === sha(raw)
+}
+
+export function trustContent(cwd: string, kind: string, raw: string): void {
+  const t = readTrust()
+  t[sha(path.resolve(cwd).toLowerCase() + "#" + kind)] = sha(raw)
+  fs.mkdirSync(home(), { recursive: true, mode: 0o700 })
+  fs.writeFileSync(trustPath(), JSON.stringify(t, null, 2), { mode: 0o600 })
+}
+
 export function trustProject(cwd: string): void {
   let raw: string
   try {

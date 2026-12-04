@@ -25,6 +25,7 @@ Untrusted inputs: model output, tool output, file contents, web pages, downloade
 | --- | --- | --- |
 | T1 | Prompt injection in files or web content makes the model run harmful commands | Permission gate independent of the model; exec and write need approval or an explicit allow rule; compound-command splitting; deny rules win; untrusted-content labelling |
 | T2 | Malicious repo ships `.rapidcode/permissions.json` that pre-allows dangerous commands | Project rules can only **narrow** by default; project `allow` rules require a one-time trust prompt per repo, stored by repo path hash |
+| T2b | Malicious repo ships `.rapidcode/hooks.json` (shell commands) or `RAPIDCODE.md` (prompt injection) | Project hooks never run until the user approves the exact file content (hash in `~/.rapidcode/trust.json`); any edit asks again. `RAPIDCODE.md` is shown in the banner and carries no permissions: the permission gate still applies to every tool call |
 | T3 | Key leaks through logs, crash output, session files or screenshots | Redaction filter on every log and persisted record (`sk-rr-`, `sk-rr-mgmt-`, bearer tokens); key never in argv; config file mode 0600; `--debug` prints headers with the key masked |
 | T4 | Key sent to the wrong host | Base URL must be https unless `localhost`; changing it prints a warning; management and runtime keys are never sent to the same path families |
 | T5 | Runaway spend from a loop or a stuck retry | Step limit, session and turn cost caps, repeated-failure stop, retry cap of 2, low-balance pre-check; recommend a capped key |

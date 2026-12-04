@@ -34,6 +34,8 @@ export interface ChatResult {
   autoChosen?: string
   /** rapidrouter/auto's prompt class: light, code, indic or heavy. */
   autoBucket?: string
+  /** The preset that served the request, with its version. */
+  preset?: { slug: string; version?: number }
   transforms?: string[]
   warning?: string
   requestId?: string
@@ -92,6 +94,7 @@ export class ChatAccumulator {
   model?: string
   autoChosen?: string
   autoBucket?: string
+  preset?: { slug: string; version?: number }
   transforms?: string[]
   warning?: string
   done = false
@@ -123,6 +126,7 @@ export class ChatAccumulator {
     if (j.usage && typeof j.usage === "object") this.usage = j.usage
     if (typeof j.auto_router?.chosen === "string") this.autoChosen = j.auto_router.chosen
     if (typeof j.auto_router?.bucket === "string") this.autoBucket = j.auto_router.bucket
+    if (typeof j.preset?.slug === "string") this.preset = { slug: j.preset.slug, ...(typeof j.preset.version === "number" ? { version: j.preset.version } : {}) }
     if (Array.isArray(j.transforms_applied)) this.transforms = j.transforms_applied.map(String)
     if (typeof j.warning?.code === "string") this.warning = j.warning.code
     const ch = Array.isArray(j.choices) ? j.choices[0] : undefined
@@ -162,6 +166,7 @@ export class ChatAccumulator {
       model: this.model,
       autoChosen: this.autoChosen,
       autoBucket: this.autoBucket,
+      preset: this.preset,
       transforms: this.transforms,
       warning: this.warning,
       requestId,

@@ -73,6 +73,10 @@ In a terminal, RapidCode shows an input box pinned to the bottom, with a status 
 | `/clear` | start a new conversation; the old one stays available with `/resume` |
 | `/clear --purge` | start a new conversation and delete the old session file |
 | `/resume [n]` | list earlier sessions from this folder, or resume number `n` |
+| `/init [--template]` | create `RAPIDCODE.md` for this project ([Project memory](project.md)) |
+| `/memory [add <note> \| reload]` | instruction files in use; add a note to `./RAPIDCODE.md` |
+| `/preset [slug [--keep-model] \| off]` | use a Rapid Router preset |
+| `/<custom>` | your own commands from `.rapidcode/commands/*.md` ([Custom commands](project.md#custom-slash-commands)) |
 | `/permissions` | show mode and rules. Alias `/perm` |
 | `/permissions <mode>` | switch to `default`, `acceptEdits` or `plan` |
 | `/balance` | rupee balance and recent ledger rows |

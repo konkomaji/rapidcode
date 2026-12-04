@@ -5,6 +5,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- Project memory (M6): `RAPIDCODE.md` (or `AGENTS.md`) from the project root down to cwd, plus `~/.rapidcode/RAPIDCODE.md`, goes into the system prompt; `/init` has the model write it (`--template` for an outline); `/memory [add <note> | reload]`
+- Custom slash commands from `.rapidcode/commands/**/*.md` and `~/.rapidcode/commands/` with `$ARGUMENTS` and `$1`..`$9`, in `/help`, the `/` menu and suggestions
+- Hooks on `SessionStart`, `PreToolUse` (exit 2 blocks) and `PostToolUse` (exit 2 sends feedback to the model), from config `hooks` or `.rapidcode/hooks.json` (project file needs a trust prompt per content)
+- `/preset <slug> [--keep-model] | off`: Rapid Router presets (`@preset/x`, `model@preset/x`); the reply line shows the preset version
+- User guide page [Project memory, custom commands, hooks, presets](docs/guide/project.md)
 - Full terminal interface: input box pinned to the bottom with a live status bar (model, mode, ₹ balance and its drop this session, session spend, context use, folder); replies stream above it into normal scrollback; `/` opens a command menu; multi-line input with Alt+Enter, Ctrl+J or paste; type-ahead queues the next message; Esc stops a reply; word and line editing keys. `--plain` or `RAPIDCODE_PLAIN` keeps the one-line prompt
 - Efficiency (M5): `/compare [--models a,b,c] [--history] <prompt>` runs one prompt on 2 to 4 models through `/chat/fanout`, each answer with its cost; failures bill nothing; the list is remembered (`compareModels`)
 - `rapidcode batch submit|list|status|results|cancel` and `/batch` for the Batch API (JSONL or plain-text input, up to 500 requests, results saved under `rapidcode-output/`)
@@ -49,6 +54,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Piped input echoes each prompt and answer, so transcripts read like a session
 
 ### Fixed
+- On Windows, shell commands (bash tool, hooks) now report the program's own exit code instead of PowerShell's 0 or 1
 - A non-streamed reply with several tool calls kept only the last call
 - `/usage` showed `n/a` for every model and key row and never showed the previous window; it now reads the fields the API sends (`cost_inr`, `totals.prev_spend_inr`)
 - Windows-only test failures on CI: 8.3 short temp paths in the symlink test, and a cold PowerShell start exceeding the 3 s test timeout

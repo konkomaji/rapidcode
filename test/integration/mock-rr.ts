@@ -92,6 +92,7 @@ export async function startMock(): Promise<Mock> {
       )
       return json(res, 200, { ok: true, data: { results } }), true
     }
+    if (path === "/presets") return json(res, 401, { ok: false, error: { code: "unauthorized", message: "This endpoint needs a dashboard session" } }), true
     if (path === "/tokenize") {
       const model = String(body?.model ?? "")
       const exact = model.startsWith("openai/")
@@ -306,6 +307,8 @@ export async function startMock(): Promise<Mock> {
     }
     res.writeHead(200, sse)
     if (auto) res.write(chunk({ id: "gen-1", model: auto.chosen, provider: "mockprov", auto_router: auto, choices: [] }))
+    const preset = /@preset\/([\w.-]+)/.exec(model)
+    if (preset) res.write(chunk({ id: "gen-1", model, preset: { slug: preset[1], version: 3 }, choices: [] }))
     if (String(msgs[0]?.content ?? "").startsWith("You compress conversation history")) {
       res.write(textChunk(model, `SUMMARY(${String(msgs[1]?.content ?? "").length} chars)`))
       res.write(usageChunk(model))
