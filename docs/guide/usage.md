@@ -4,6 +4,8 @@
 
 ```
 rapidcode [options]
+rapidcode login      sign in with Rapid Router in your browser
+rapidcode logout     remove the saved key
 ```
 
 | Option | Meaning |
@@ -73,6 +75,8 @@ In a terminal, RapidCode shows an input box pinned to the bottom, with a status 
 | `/chat` | return to the last chat model |
 | `/context [--exact]` | message count, token estimate and a meter against the model's window; `--exact` counts with `/tokenize` (free) |
 | `/compact [focus]` | summarise older turns now; optional focus text tells the summariser what to keep |
+| `/login` | sign in with Rapid Router in the browser; the new key is saved and used right away |
+| `/logout` | remove the saved key from this computer |
 | `/cost` | spend by model, with cached tokens, cache savings and the prompt-cache hit rate |
 | `/compare [--models a,b,c] [--history] <prompt>` | one prompt on 2 to 4 models side by side, with each answer's cost |
 | `/tier`, `/route`, `/cache` | auto-router cost tier, provider order, response cache; see [Saving tokens, time and money](efficiency.md) |

@@ -19,18 +19,4 @@ How to install, run and configure RapidCode. This guide describes what works on 
 | [Configuration](configuration.md) | environment variables, config files, where state is kept |
 | [Troubleshooting](troubleshooting.md) | something fails |
 
-For how RapidCode is built (architecture, Rapid Router contract, security model), see the [blueprint](../blueprint/). For the build plan, see the [SOP](../SOP.md).
-
-## Status
-
-| Milestone | State |
-| --- | --- |
-| M1 chat, model switching, session memory | done |
-| M2 agent tools and permissions | done |
-| M3 money: budget caps, top-up wait, key management | done (live check against the real API still to do) |
-| M4 media: one-shot commands, image edit, video resume, voice | done (live smoke run still to do) |
-| M5 efficiency: `/compare`, batch, cache controls | done (live cache benchmark still to run) |
-| Full terminal interface: input box, live balance status bar, `/` menu | done (`--plain` keeps the old prompt) |
-| M6 project memory, custom commands, hooks, presets | done |
-| M7 headless `-p`, MCP servers, extension surface | done |
-| M9 hardening: security review, fuzzing, signed releases, man page, completions | in progress (QA runs, external gate review and two release candidates still to do) |
+What changed in each version: [CHANGELOG](../../CHANGELOG.md). Reporting a security problem: [SECURITY](../../SECURITY.md).

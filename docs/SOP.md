@@ -165,6 +165,8 @@ Deliverables
 
 ## M8. Session-only control plane (depends on Rapid Router)
 
+**Status (2026-12-04, checked against the live OpenAPI spec):** Rapid Router now offers "Sign in with Rapid Router" (OAuth PKCE, `POST /v1/auth/keys`); shipped as `rapidcode login`/`logout`, `/login`/`/logout` and the first-run menu. It returns a runtime key, not a dashboard session, so `/v1/audit` and `/v1/keys` (dashboard session JWT) stay out of reach; budgets, alerts, guardrails, teams and BYOK have no API routes yet. Key management works through the management key (`rapidcode keys`). Unused but available: `/v1/decisions`, `/v1/embeddings`, `/v1/rerank`, `/v1/messages`, `/v1/responses`.
+
 Budgets, alerts, guardrails, teams, presets management, BYOK, audit and the key editor are session-authenticated today. Ship them behind the `AccountPort` interface as soon as Rapid Router offers a terminal-usable credential; until then the parity matrix defines the fallback (deep link to the dashboard section). See [11](blueprint/11-terminal-parity.md) and [upstream requests](blueprint/11-terminal-parity.md#upstream-requests).
 
 ## M9. Hardening and 1.0

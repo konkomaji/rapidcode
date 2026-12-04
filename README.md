@@ -65,30 +65,29 @@ npm install -g .
 
 This links the command to the folder you cloned, so **keep that folder**. To update later: `git pull`, then `npm ci` and `npm run build` again.
 
-**3. Add your Rapid Router key**
-
-Create a key in the [Rapid Router dashboard](https://rapidrouter.ai/dashboard). It starts with `sk-rr-v1-`.
-
-<details open>
-<summary><b>Windows (PowerShell or cmd)</b></summary>
-
-```powershell
-setx RAPIDROUTER_API_KEY "sk-rr-v1-..."
-```
-
-Close the window and open a new one, then run `rapidcode`.
-</details>
-
-<details>
-<summary><b>macOS and Linux</b></summary>
+**3. Sign in**
 
 ```bash
-echo 'export RAPIDROUTER_API_KEY="sk-rr-v1-..."' >> ~/.zshrc   # or ~/.bashrc
-source ~/.zshrc
+rapidcode login
+```
+
+Your browser opens Rapid Router. Approve RapidCode and you are done: the key is created on your account and saved for you. (Starting `rapidcode` without a key shows the same option as a menu.)
+
+<details>
+<summary><b>Prefer to use your own key?</b></summary>
+
+Create one in the [Rapid Router dashboard](https://rapidrouter.ai/dashboard) (it starts with `sk-rr-v1-`) and set it:
+
+```powershell
+setx RAPIDROUTER_API_KEY "sk-rr-v1-..."        # Windows, then open a new window
+```
+
+```bash
+echo 'export RAPIDROUTER_API_KEY="sk-rr-v1-..."' >> ~/.zshrc   # macOS and Linux
 ```
 </details>
 
-If you skip this step, RapidCode asks for the key the first time it starts. Tip: give the key a monthly limit in the dashboard.
+Tip: give the key a monthly limit in the Rapid Router dashboard.
 
 > [!TIP]
 > **Windows says `'rapidcode' is not recognized`?** npm's command folder is not on your PATH. Run `npm config get prefix`, add the folder it prints to your user PATH (Settings › System › About › Advanced system settings › Environment Variables), then open a new window. More fixes in [Troubleshooting](docs/guide/troubleshooting.md).
@@ -195,6 +194,7 @@ rapidcode -p "summarise the changes in this branch" --output-format json
 | `/balance`, `/usage`, `/logs`, `/topup` | your Rapid Router account |
 | `/init`, `/memory`, `/mcp` | project notes, memory file, MCP servers |
 | `/resume`, `/clear` | earlier sessions, start fresh |
+| `/login`, `/logout` | sign in with Rapid Router, or remove the saved key |
 | `/help`, `/exit` | everything else |
 
 Every command, flag and key: [Using the session](docs/guide/usage.md).
@@ -231,21 +231,6 @@ Only to Rapid Router, which forwards it to the model you picked. There is no tel
 See [Troubleshooting](docs/guide/troubleshooting.md#arrow-keys-or-esc-do-nothing). Windows Terminal gives the best result on Windows; `--plain` gives a simple one-line prompt anywhere.
 </details>
 
-## Project status
-
-| Milestone | State |
-| --- | --- |
-| M1–M2 · chat, model switching, sessions, agent and permissions | done |
-| M3 · spend caps and balance | done |
-| M4 · images, speech, video, voice | done |
-| M5 · compare, batch, auto router, response cache | done |
-| M6 · project memory, custom commands, hooks, presets | done |
-| M7 · headless mode, MCP, extensions | done |
-| M8 · features that need new Rapid Router APIs | waiting on Rapid Router |
-| M9 · hardening and 1.0 | in progress |
-
-The full plan: [docs/SOP.md](docs/SOP.md). Changes: [CHANGELOG.md](CHANGELOG.md).
-
 ## Documentation
 
 | Read this | When you want to |
@@ -255,13 +240,13 @@ The full plan: [docs/SOP.md](docs/SOP.md). Changes: [CHANGELOG.md](CHANGELOG.md)
 | [Tools and permissions](docs/guide/tools-and-permissions.md) | control what the agent may do |
 | [Spending and balance](docs/guide/spending.md) | set caps and watch costs |
 | [Troubleshooting](docs/guide/troubleshooting.md) | fix an error |
-| [Blueprint](docs/blueprint/) and [ADRs](docs/adr/) | understand how it is built |
+| [Changelog](CHANGELOG.md) | see what changed in each version |
 
 ## Contributing
 
 Ideas, bug reports and pull requests are welcome.
 
-1. Open an [issue](https://github.com/konkomaji/rapidcode/issues) to describe the bug or claim an item from the [SOP](docs/SOP.md).
+1. Open an [issue](https://github.com/konkomaji/rapidcode/issues) to describe the bug or the idea.
 2. Develop with `npm ci`, `npm run dev` and `npm run check`. The tests run offline against a mock Rapid Router.
 3. Send a pull request. The rules are short: no runtime dependencies, no telemetry, never log secrets, tests with every change.
 

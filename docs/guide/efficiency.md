@@ -74,4 +74,4 @@ In a session, use the same commands with `/batch`.
 RAPIDROUTER_API_KEY=sk-rr-v1-... npx tsx scripts/bench-cache.ts --model <anthropic model id> --turns 30
 ```
 
-The M5 target is a hit ratio above 70% from turn 5 on. The script exits with 1 when the run is below the target.
+A healthy result is a hit ratio above 70% from turn 5 on. The script exits with 1 when the run is below the target.

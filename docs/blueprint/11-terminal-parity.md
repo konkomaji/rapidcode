@@ -78,7 +78,7 @@ Implementation: record the starting balance and the latest ledger row, open the 
 
 Things that would give a fuller terminal experience, in priority order. They are suggestions for Rapid Router, tracked here so they can be raised politely and referenced in issues:
 
-1. A command-line credential for account routes (personal access token with scopes, or OAuth device-code flow) so Tier C becomes terminal-native
+1. A command-line credential for account routes (personal access token with scopes, or OAuth device-code flow) so Tier C becomes terminal-native. Partly met (2026-12): "Sign in with Rapid Router" (OAuth PKCE) now gives a runtime key from the browser, used by `rapidcode login`; account routes that need a dashboard session (`/v1/audit`, `/v1/keys`) still have no terminal credential
 2. A documented top-up API or hosted-checkout link endpoint that returns a payment URL and an order id, so `topup` can deep-link straight to a prefilled amount
 3. A webhook or polling endpoint for payment status by order id
 4. Scope controls on runtime keys (read-only account endpoints, no inference)

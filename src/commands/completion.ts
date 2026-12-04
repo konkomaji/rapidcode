@@ -1,6 +1,6 @@
 /** Shell completion scripts: `rapidcode completion bash|zsh|fish|powershell`. Static lists, no network. */
 
-export const SUBCOMMANDS = ["keys", "analytics", "request", "export", "batch", "sessions", "completion"] as const
+export const SUBCOMMANDS = ["login", "logout", "keys", "analytics", "request", "export", "batch", "sessions", "completion"] as const
 
 /** Options that take a value, with the values to offer (empty: free text). */
 export const VALUE_OPTIONS: Record<string, string[]> = {

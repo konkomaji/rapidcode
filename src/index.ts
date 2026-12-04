@@ -8,6 +8,8 @@ const HELP = `rapidcode ${VERSION}  unofficial open-source terminal companion fo
 
 Usage:
   rapidcode [options]           interactive session
+  rapidcode login               sign in with Rapid Router in your browser (saves a key)
+  rapidcode logout              remove the saved key from this computer
   rapidcode keys <command>      manage runtime keys (management key)
   rapidcode analytics [opts]    account usage breakdowns (management key)
   rapidcode request <id>        cost and tokens of one request
@@ -53,7 +55,7 @@ In the session, /help lists commands. Switching model keeps the conversation.
 Exit codes: 0 ok, 1 runtime error, 2 usage error, 4 the session ended at a spend cap.
 `
 
-const SUBCOMMANDS = ["keys", "analytics", "request", "export", "batch", "sessions", "completion"]
+const SUBCOMMANDS = ["login", "logout", "keys", "analytics", "request", "export", "batch", "sessions", "completion"]
 
 /** keys, analytics, request, export: one-shot account commands, no session. */
 async function subcommand(name: string, argv: string[]): Promise<number> {
@@ -74,6 +76,8 @@ async function subcommand(name: string, argv: string[]): Promise<number> {
   try {
     if (name === "sessions") return await (await import("./commands/sessions.js")).sessionsCommand(argv, io)
     if (name === "completion") return (await import("./commands/completion.js")).completionCommand(argv, (s) => process.stdout.write(s), io.err)
+    if (name === "logout") return (await import("./commands/login.js")).logoutCommand(argv, io)
+    if (name === "login") return await (await import("./commands/login.js")).loginCommand(argv, io, resolveBase())
     const base = resolveBase()
     const cfg = loadConfig()
     if (name === "request") {
@@ -164,11 +168,11 @@ async function main(): Promise<number> {
   let key = resolveKey(cfg)
   if (!key) {
     if (!process.stdin.isTTY || headless) {
-      process.stderr.write("No API key. Set RAPIDROUTER_API_KEY (a runtime key, sk-rr-v1-...).\n")
+      process.stderr.write("No API key. Run rapidcode login, or set RAPIDROUTER_API_KEY (a runtime key, sk-rr-v1-...).\n")
       return 2
     }
     const { onboardKey } = await import("./tui/onboarding.js")
-    key = await onboardKey()
+    key = await onboardKey(process.stdin, process.stdout, VERSION)
     if (!key) return 2
   }
   if (key.startsWith("sk-rr-mgmt-")) {

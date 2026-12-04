@@ -54,6 +54,9 @@ export interface ClientOptions {
   fetch?: typeof fetch
 }
 
+/** The project page sent as HTTP-Referer for Rapid Router app attribution. */
+export const APP_URL = "https://konkomaji.com/rapidcode/"
+
 export class Client {
   readonly base: string
   private retryBaseMs: number
@@ -71,7 +74,8 @@ export class Client {
   }
 
   private headers() {
-    return { Authorization: `Bearer ${this.key}`, "Content-Type": "application/json" }
+    // app attribution (Rapid Router docs: /docs/attribution); both headers are stripped before the provider
+    return { Authorization: `Bearer ${this.key}`, "Content-Type": "application/json", "HTTP-Referer": APP_URL, "X-Title": "RapidCode" }
   }
 
   private async fetchRetry(path: string, init: RequestInit): Promise<Response> {

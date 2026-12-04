@@ -1,8 +1,10 @@
+import { browserLogin } from "../auth/login.js"
+import { siteOf } from "./login.js"
 import fs from "node:fs"
 import path from "node:path"
 import type { Client } from "../core/api.js"
 import { ApiError } from "../core/errors.js"
-import { SITE } from "../core/config.js"
+import { loadConfig, saveConfig, SITE, updateConfig } from "../core/config.js"
 import { addNote, INIT_PROMPT, INIT_TEMPLATE, type InstructionFile } from "../project/instructions.js"
 import type { CustomCommand } from "../project/commands.js"
 import { describe, findExact, KINDS, search, type Entry, type Kind } from "../core/catalog.js"
@@ -13,7 +15,7 @@ import type { SessionInfo } from "../session/store.js"
 import { MODES, type Mode } from "../permissions/permissions.js"
 import { parseUsd, type BudgetGuard } from "../core/budget.js"
 import { c, num, trunc, usd } from "../tui/ui.js"
-import type { MediaKind } from "../modalities/media.js"
+import { openUrl, type MediaKind } from "../modalities/media.js"
 import { CACHE_TTL_DEFAULT, describePrefs, isAutoModel, parseSort, parseTier, parseTtl, type RoutePrefs } from "../core/routing.js"
 
 /** What a slash command may use. Implemented by the REPL. */
@@ -252,6 +254,32 @@ export const COMMANDS: Command[] = [
         return
       }
       for (const l of h.permissionLines()) h.print(l)
+    },
+  },
+  {
+    name: "login",
+    usage: "/login",
+    summary: "sign in with Rapid Router in the browser; the new key is used right away",
+    async run(h) {
+      const key = await h.run("waiting for the browser sign-in", (signal) =>
+        browserLogin({ site: siteOf(h.client.base), base: h.client.base, open: openUrl, say: (l) => h.print(l), signal }),
+      )
+      if (!key) return
+      updateConfig({ apiKey: key })
+      h.client.key = key
+      h.print(`Login successful. Key ${key.slice(0, 12)}… saved and in use.`)
+    },
+  },
+  {
+    name: "logout",
+    usage: "/logout",
+    summary: "remove the saved key from this computer",
+    run(h) {
+      const cfg = loadConfig()
+      if (!cfg.apiKey) return h.print("No saved key on this computer.")
+      delete cfg.apiKey
+      saveConfig(cfg)
+      h.print("Removed the saved key. This session keeps working until you exit; revoke the key in the Rapid Router dashboard to stop it everywhere.")
     },
   },
   {

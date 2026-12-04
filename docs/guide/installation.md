@@ -51,9 +51,23 @@ Then choose how to run it:
 
 After `git pull`, run `npm ci` again so `dist/` is rebuilt.
 
-## Set your API key
+## Sign in
 
-RapidCode reads the key from the `RAPIDROUTER_API_KEY` environment variable. This is the recommended way.
+The easiest way:
+
+```bash
+rapidcode login
+```
+
+Your browser opens Rapid Router's approval page. Sign in if needed, approve RapidCode, and go back to the terminal. RapidCode receives a new key on your account and saves it to `~/.rapidcode/config.json` (file mode 0600). In the dashboard the key is named "OAuth: RapidCode"; revoking it there signs RapidCode out everywhere. `rapidcode logout` removes the saved key from this computer.
+
+The first time you start `rapidcode` without a key, it shows the same choice as a menu: **Sign in with Rapid Router** or **Paste an API key**. Inside a session, `/login` and `/logout` do the same.
+
+How it works: RapidCode uses Rapid Router's "Sign in with Rapid Router" flow (OAuth with PKCE). It listens on a one-time `http://localhost` address for the approval, and exchanges the returned code for the key. No password passes through RapidCode.
+
+## Or set an API key yourself
+
+RapidCode also reads a key from the `RAPIDROUTER_API_KEY` environment variable, which wins over the saved key.
 
 PowerShell (current window):
 
@@ -73,7 +87,7 @@ macOS or Linux (add to `~/.bashrc` or `~/.zshrc` to keep it):
 export RAPIDROUTER_API_KEY="sk-rr-v1-..."
 ```
 
-If the variable is not set and you start RapidCode in a terminal, it asks for the key with input hidden, and then asks whether to save it to `~/.rapidcode/config.json` (file mode 0600). The environment variable always wins over the saved key.
+If you choose **Paste an API key** on first start, RapidCode reads it with input hidden and asks whether to save it to `~/.rapidcode/config.json` (file mode 0600). The environment variable always wins over the saved key.
 
 Never use a management key (`sk-rr-mgmt-...`) here; RapidCode refuses it for chat.
 

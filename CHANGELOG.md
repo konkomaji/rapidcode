@@ -17,6 +17,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The model is told which model it is, so "which model are you?" gets a straight answer; the base prompt asks for plain, answer-first replies
 
 ### Added
+- Sign in with Rapid Router: `rapidcode login` opens the browser, you approve, and a key on your account is saved for you (OAuth with PKCE, one-time localhost callback). `rapidcode logout`, `/login` and `/logout` too. The first start without a key shows a login-method menu (sign in, or paste a key), like Claude Code
+- Requests carry Rapid Router's app attribution headers (`X-Title: RapidCode`, `HTTP-Referer`)
 - Goodbye panel on exit: session cost, a link to star the project on GitHub (with the star count, fetched at most once a day; `RAPIDCODE_NO_STARS=1` turns it off) and a feedback link
 - README rewritten for first-time users: banner, badges, a 3-step install that works on npm 11, a screen preview, feature cards, FAQ and project status; the Rapid Router logo is no longer shown (RapidCode uses its own mark)
 - Session rating on `/exit` (1 Bad, 2 Fine, 3 Good), saved only to `~/.rapidcode/feedback.jsonl`; `RAPIDCODE_NO_FEEDBACK=1` turns it off

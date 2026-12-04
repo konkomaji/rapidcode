@@ -7,7 +7,7 @@ import { isAbort } from "./core/errors.js"
 import type { Session } from "./session/session.js"
 import type { Tool } from "./tools/registry.js"
 import { runAgentTurn, type AgentDeps, type AgentUI } from "./agent/loop.js"
-import { oneLine, sanitize } from "./tui/ui.js"
+import { oneLine, sanitize, toolLabel } from "./tui/ui.js"
 import { composeSystem } from "./project/instructions.js"
 import { countHooks, HookRunner, mergeHooks, readProjectHooks, type HookConfig } from "./hooks/hooks.js"
 import { connectAll, readProjectMcp, type McpClient, type McpServerConfig } from "./mcp/client.js"
@@ -176,12 +176,15 @@ export async function runHeadless(prompt: string, o: HeadlessOptions): Promise<n
     onReasoning: (s) => emit({ type: "reasoning", text: s }),
     onStep: (step) => emit({ type: "step", step }),
     onToolStart: (call, summary) => {
-      if (format === "text") o.err.write(`● ${oneLine(summary)}\n`)
+      if (format === "text") {
+        const t = toolLabel(call.function.name, call.function.arguments, summary)
+        o.err.write(`● ${oneLine(t.name)}${t.arg ? `(${oneLine(t.arg)})` : ""}\n`)
+      }
       emit({ type: "tool_start", id: call.id, name: call.function.name, summary, arguments: call.function.arguments })
     },
     onToolEnd: (call, r) => {
       const first = (r.display ?? r.content.split("\n")[0] ?? "").slice(0, 200)
-      if (format === "text") o.err.write(`  ⎿ ${r.isError ? "error: " : ""}${oneLine(first)}\n`)
+      if (format === "text") o.err.write(`  ⎿  ${r.isError ? "error: " : ""}${oneLine(first)}\n`)
       emit({ type: "tool_end", id: call.id, name: call.function.name, is_error: Boolean(r.isError), output: r.content.slice(0, 4000) })
     },
     approve: async (req) => {

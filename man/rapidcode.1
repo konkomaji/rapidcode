@@ -9,7 +9,7 @@ rapidcode, rcode \- terminal coding agent and control plane for Rapid Router (un
 \fIprompt\fR [\fB\-\-output\-format\fR \fItext\fR|\fIjson\fR|\fIstream\-json\fR] [\fB\-\-allow\fR \fIrule\fR]...
 .br
 .B rapidcode
-\fBkeys\fR|\fBanalytics\fR|\fBrequest\fR|\fBexport\fR|\fBbatch\fR|\fBsessions\fR|\fBcompletion\fR ...
+\fBlogin\fR|\fBlogout\fR|\fBkeys\fR|\fBanalytics\fR|\fBrequest\fR|\fBexport\fR|\fBbatch\fR|\fBsessions\fR|\fBcompletion\fR ...
 .SH DESCRIPTION
 RapidCode is an interactive terminal agent for the Rapid Router API. It chats with any chat model,
 reads, edits and runs code in the current folder through a permission gate, switches to image, speech
@@ -76,6 +76,12 @@ Print the version.
 .BR \-h ", " \-\-help
 Print help.
 .SH COMMANDS
+.TP
+.B login
+Sign in with Rapid Router in the browser (OAuth with PKCE); the new key is saved to the config file.
+.TP
+.B logout
+Remove the saved key from this computer.
 .TP
 .B keys list|create|disable|enable|delete|rotate
 Manage runtime keys. Needs a management key.
