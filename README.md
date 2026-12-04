@@ -106,10 +106,11 @@ Type a request. The agent reads files on its own and asks before it edits a file
 | `/resume`, `/clear [--purge]` | earlier sessions; start fresh |
 | `/permissions [mode]` | show rules; switch `default`, `acceptEdits` or `plan` |
 | `/cap [usd\|off]`, `/cap turn [usd\|off]` | session and per-turn spend caps |
+| `/image`, `/say`, `/transcribe`, `/translate`, `/video`, `/voice` | one media request; the current model stays |
 | `/balance`, `/usage`, `/logs`, `/key`, `/request <id>`, `/export`, `/topup [--wait]` | account |
 | `/help`, `/exit` | |
 
-Options: `-m/--model`, `-c/--continue`, `--permission-mode`, `--dangerously-skip-permissions`, `--max-steps`, `--max-cost`, `--max-turn-cost`, `--no-tools`, `-v`, `-h`. End a line with `\` to continue it. Ctrl+C aborts a reply; Ctrl+C twice or Ctrl+D exits.
+Options: `-m/--model`, `-c/--continue`, `--permission-mode`, `--dangerously-skip-permissions`, `--max-steps`, `--max-cost`, `--max-turn-cost`, `--no-tools`, `--no-open`, `-v`, `-h`. End a line with `\` to continue it. Ctrl+C aborts a reply; Ctrl+C twice or Ctrl+D exits.
 
 From the shell, with a management key: `rapidcode keys list|create|edit|limit|disable|enable|rotate|delete` and `rapidcode analytics`. `rapidcode request <id>` shows one request's cost, and `rapidcode export` saves a usage CSV. See [Keys, analytics, request details and usage export](docs/guide/account.md).
 
@@ -123,6 +124,7 @@ Permission rules go in `.rapidcode/permissions.json`, for example `{ "allow": ["
 | [Quick start](docs/guide/quick-start.md) | a first session step by step |
 | [Using the session](docs/guide/usage.md) | every command, flag, key and exit code |
 | [Models and memory](docs/guide/models-and-memory.md) | model switching, compaction, saved sessions |
+| [Images, speech, video and voice](docs/guide/media.md) | one-shot media commands, image edit, video resume, voice chat |
 | [Tools and permissions](docs/guide/tools-and-permissions.md) | agent tools, modes, approvals, rule files, project trust |
 | [Spending and balance](docs/guide/spending.md) | spend caps, low-balance warning, top-up from the terminal |
 | [Keys, analytics, requests, export](docs/guide/account.md) | managing runtime keys, reading account analytics and exporting usage from the shell |

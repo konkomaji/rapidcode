@@ -43,7 +43,7 @@ Written with mode 0600. All keys are optional; unknown keys are kept when RapidC
 | `apiKey` | key used when `RAPIDROUTER_API_KEY` is not set | when you say yes at the first-run prompt |
 | `managementKey` | management key used when `RAPIDROUTER_MANAGEMENT_KEY` is not set ([Keys](account.md)) | no |
 | `model` | last chat model | on every chat-model switch |
-| `defaults.<kind>` | last model per media kind | on every media-model switch |
+| `defaults.<kind>` | last model per media kind | on every media-model switch and every one-shot `--model` |
 | `permissionMode` | `default`, `acceptEdits` or `plan` | no |
 | `sessionLogs` | `false` stops writing session files | no |
 | `compactModel` | model used for summaries | no |

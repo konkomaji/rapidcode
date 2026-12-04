@@ -5,6 +5,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- Media one-shot commands (M4): `/image`, `/say`, `/transcribe`, `/translate`, `/video`, `/voice`, each with `--model`; the current model stays. See [Images, speech, video and voice](docs/guide/media.md)
+- Image edit with `/image --edit <file> [--mask <file>]` (`/images/edits`); `--n` and `--size` for generation
+- `/say --voice --lang` (Sarvam defaults to `hi-IN`); `/transcribe --lang`; `/translate --to --from`
+- Video: confirmation before the render, progress, `/video --resume <id>` after Ctrl+C or the 15-minute wait, video returned inline or by link
+- `/voice`: audio question in, transcript, reply text and spoken reply out, with each stage's cost; a failed stage names what was already billed
+- Media prompts accept the same leading options when a media model is current
+- `--no-open` to save media without opening it
+- Downloads are https only, media content types only, capped at 500 MB (video) and 50 MB (other); file types come from magic bytes; outputs never overwrite and stay inside `rapidcode-output/`
+- `npm run smoke`: opt-in live round-trip per media kind (spends money; needs `RAPIDCODE_SMOKE=1`)
 - Spend caps (M3): `--max-cost` (session) and `--max-turn-cost` (one turn), also from `RAPIDCODE_MAX_COST_USD`, `RAPIDCODE_MAX_TURN_COST_USD` or `maxCost` / `maxTurnCost` in the config. Checked before every billable request, compaction included: one warning at 80 percent, no new request at 100 percent. A reply with no reported cost asks before spending more when a cap is set (fail closed). Without a cap, a one-time notice past $1
 - `/cap` shows and changes caps during a session; exit code 4 when the last turn ended at a cap
 - Low-balance warning before a turn (default under ₹100, `lowBalanceInr` in the config); the balance is read in the background and never delays a turn

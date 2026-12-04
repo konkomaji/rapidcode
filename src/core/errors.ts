@@ -5,6 +5,8 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public requestId?: string,
+    /** The API's error object, for fields such as billed_stages. */
+    public details?: Record<string, unknown>,
   ) {
     super(message)
     this.name = "ApiError"

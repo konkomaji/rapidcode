@@ -1,7 +1,8 @@
+import path from "node:path"
 import readline from "node:readline"
 import type { Readable, Writable } from "node:stream"
 import { StreamAborted, type ChatResult, type Client } from "../core/api.js"
-import { findExact, getCatalog, type CatalogState, type Entry } from "../core/catalog.js"
+import { findExact, getCatalog, search, type CatalogState, type Entry } from "../core/catalog.js"
 import { updateConfig } from "../core/config.js"
 import { BudgetGuard, type BalanceWatch } from "../core/budget.js"
 import { isAbort } from "../core/errors.js"
@@ -22,7 +23,7 @@ import {
 import type { TodoItem, Tool } from "../tools/registry.js"
 import { Session } from "../session/session.js"
 import { listSessions, loadSession, newSessionId, SessionStore, type SessionInfo } from "../session/store.js"
-import type { MediaResult } from "../modalities/media.js"
+import { ONE_SHOT, type MediaKind } from "../modalities/media.js"
 import { explain } from "./errors.js"
 import { c, num, sanitize, shortCwd, spinner, usd } from "./ui.js"
 
@@ -52,6 +53,12 @@ export interface ReplOptions {
   budget?: BudgetGuard
   /** Low-balance warning before turns; absent in tests. */
   balance?: BalanceWatch
+  /** Last model chosen per media kind (config "defaults"). */
+  mediaDefaults?: Record<string, string>
+  /** Open saved media with the OS viewer; default on unless RAPIDCODE_NO_OPEN is set. */
+  openOutputs?: boolean
+  /** Video poll interval; tests shorten it. */
+  mediaPollMs?: number
 }
 
 /** Queue of input lines so piped input and interactive input behave the same. */
@@ -379,7 +386,7 @@ export class Repl implements CommandHost {
         }
         const msg = text.startsWith("//") ? raw.trimStart().slice(1) : raw
         if (this.session.kind === "chat") await this.chat(msg)
-        else await this.media(msg)
+        else await this.mediaPrompt(msg)
       }
     } finally {
       if (this.opts.processSigint) process.off("SIGINT", onSig)
@@ -565,21 +572,81 @@ export class Repl implements CommandHost {
     if (r?.warning === "reasoning_consumed_budget") out.push(c.yellow("  the model spent its output budget on reasoning, so the reply may be short or empty"))
     return out
   }
-  /** Media prompt: generate, then record a short note in the shared history so chat models know what was made. */
-  private async media(text: string): Promise<void> {
+  /** A prompt typed while a media model is current. Leading --flags work as in the one-shot command. */
+  private async mediaPrompt(text: string): Promise<void> {
     const s = this.session
-    const kind = s.kind
-    const model = s.model.id
+    await this.runMedia(s.kind as MediaKind, s.model.id, text)
+  }
+
+  /** /image, /say, /transcribe, /translate, /video, /voice: run one media request without changing the current model. */
+  async oneShot(kind: MediaKind, args: string): Promise<void> {
     const m = await import("../modalities/media.js")
-    const handlers: Record<string, (cl: Client, model: string, input: string) => Promise<MediaResult>> = {
-      image: m.genImage,
-      tts: m.genSpeech,
-      stt: m.transcribe,
-      translate: m.translate,
-      video: m.genVideo,
+    let flags: Record<string, string | true>
+    try {
+      flags = m.splitFlags(args).flags
+    } catch (e) {
+      return this.print(c.red((e as Error).message))
     }
-    const fn = handlers[kind]
-    if (!fn) return this.print(c.red(`no handler for ${kind} models`))
+    const model = this.mediaModel(kind, typeof flags.model === "string" ? flags.model : undefined)
+    if (model === null) return
+    await this.runMedia(kind, model, args)
+  }
+
+  /** --model, else the remembered default for the kind, else the only model of that kind. null after printing why none fits. */
+  private mediaModel(kind: MediaKind, wanted?: string): string | null {
+    const ofKind = this.catalog.filter((e) => e.kind === kind)
+    if (kind === "voice") return wanted ?? ""
+    if (kind === "translate") return wanted ?? ofKind[0]?.id ?? "sarvam/mayura"
+    if (wanted) {
+      const exact = findExact(this.catalog, wanted)
+      if (exact && exact.kind === kind) return this.rememberMedia(kind, exact.id)
+      if (exact) return this.print(c.red(`${exact.id} is a ${exact.kind} model, not ${kind}`)), null
+      const hits = search(ofKind, wanted)
+      if (hits.length === 1) return this.rememberMedia(kind, hits[0].id)
+      if (hits.length > 1) {
+        this.print(c.yellow(`${hits.length} ${kind} models match "${wanted}"; pass the full id:`))
+        for (const h of hits.slice(0, 8)) this.print("  " + h.id)
+        return null
+      }
+      if (/^[\w.-]+\/[\w.:/-]+$/.test(wanted)) {
+        this.print(c.yellow(`  ${wanted} is not in the catalog; trying it anyway`))
+        return wanted
+      }
+      return this.print(c.red(`no ${kind} model matches "${wanted}"; see /models ${kind}`)), null
+    }
+    const remembered = this.opts.mediaDefaults?.[kind]
+    if (remembered) return remembered
+    if (this.session.kind === kind) return this.session.model.id
+    if (ofKind.length === 1) return ofKind[0].id
+    this.print(c.yellow(`pick a model for /${ONE_SHOT[kind]} first: /${ONE_SHOT[kind]} --model <id> ...  (see /models ${kind})`))
+    return null
+  }
+
+  private rememberMedia(kind: MediaKind, id: string): string {
+    this.opts.mediaDefaults = { ...this.opts.mediaDefaults, [kind]: id }
+    if (this.opts.persistModel) {
+      try {
+        updateConfig({ defaults: { [kind]: id } })
+      } catch {
+        /* remembering is a convenience */
+      }
+    }
+    return id
+  }
+
+  /** Budget check, video confirmation, the request, then ledger and a short note in the shared history. */
+  private async runMedia(kind: MediaKind, model: string, line: string): Promise<void> {
+    const s = this.session
+    const m = await import("../modalities/media.js")
+    let flags: Record<string, string | true>
+    let input: string
+    try {
+      ;({ flags, rest: input } = m.splitFlags(line))
+      m.checkFlags(kind, flags)
+    } catch (e) {
+      return this.print(c.red((e as Error).message))
+    }
+    delete flags.model
     this.balanceWarning()
     const v = this.budget.check(this.spent())
     if (v.action === "stop") {
@@ -592,20 +659,55 @@ export class Repl implements CommandHost {
       this.budget.acceptUnpriced(s.unpriced)
     }
     for (const n of v.action === "ok" ? v.notices : []) this.print(c.yellow("  " + n))
-    if (kind === "video") {
-      const ok = await this.ask(c.yellow("Video bills a flat price when the render starts. Continue? [y/N] "))
+    if (kind === "video" && !flags.resume) {
+      const ok = await this.ask(c.yellow(`Render with ${model}? Video bills a flat price when the render starts. [y/N] `))
       if (!/^y(es)?$/i.test(ok?.trim() ?? "")) return this.print(c.dim("cancelled; nothing billed"))
     }
-    const r = await this.run("", () => fn(this.client, model, text))
-    if (!r) return
-    s.addUsage(model, kind, undefined, r.cost)
+    const label = model || "server default"
+    const ctrl = new AbortController()
+    this.busy = ctrl
+    const stop = spinner(kind === "video" ? "rendering video (Ctrl+C stops waiting)" : `${kind} · ${label}`)
+    const print = (t: string) => {
+      stop()
+      this.print(t)
+    }
+    let r: import("../modalities/media.js").MediaResult | undefined
+    let billedOnError = 0
+    try {
+      r = await m.HANDLERS[kind](this.client, model, input, { flags, signal: ctrl.signal, cwd: this.opts.cwd, open: this.opts.openOutputs, print, pollMs: this.opts.mediaPollMs })
+    } catch (e) {
+      stop()
+      if (e instanceof m.BilledError) {
+        billedOnError = e.cost
+        this.print(c.yellow(e.message))
+      } else if (e instanceof m.MediaUsageError) this.print(c.red(e.message))
+      else if (isAbort(e) || ctrl.signal.aborted) this.print(c.dim("interrupted"))
+      else {
+        const msg = explain(e)
+        this.print(c.red(msg + (/nothing was billed/i.test(msg) ? "" : " Nothing was billed for this request.")))
+      }
+    } finally {
+      stop()
+      this.busy = undefined
+    }
+    if (!r) {
+      if (billedOnError) s.addUsage(label, kind, undefined, billedOnError)
+      return
+    }
+    s.addUsage(label, kind, undefined, r.cost)
     this.exitCode = 0
-    const note = [`[${kind} result from ${model}]`, r.files.length ? `saved: ${r.files.join(", ")}` : "", r.text ? `output:\n${r.text.length > 4000 ? r.text.slice(0, 4000) + " [...]" : r.text}` : ""]
+    const note = [`[${kind} result from ${label}]`, r.note ?? "", r.files.length ? `saved: ${r.files.map((f) => relPath(this.opts.cwd, f)).join(", ")}` : "", r.text ? `output:\n${r.text.length > 4000 ? r.text.slice(0, 4000) + " [...]" : r.text}` : ""]
       .filter(Boolean)
       .join("\n")
-    s.append([{ role: "user", content: `[${kind} request to ${model}] ${text}` }, { role: "assistant", content: note }], model)
+    s.append([{ role: "user", content: `[${kind} request to ${label}] ${input}` }, { role: "assistant", content: note }], label)
     this.print("  " + c.dim(`${kind} · ${usd(r.cost)} · session ${usd(s.totalCost)} · noted in history`))
   }
+}
+
+/** Path relative to the working directory when inside it, with forward slashes. */
+function relPath(cwd: string, f: string): string {
+  const r = path.relative(cwd, f)
+  return r && !r.startsWith("..") && !path.isAbsolute(r) ? r.split(path.sep).join("/") : f
 }
 
 function modeLabel(m: Mode): string {

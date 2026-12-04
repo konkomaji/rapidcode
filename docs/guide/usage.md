@@ -61,6 +61,7 @@ Model, permission mode (hidden when `default`), session spend, folder. With a me
 | `/usage [7\|30]` | spend, requests and tokens for this key, the previous window, and this month's projection |
 | `/logs [n]` | recent requests with status and cost |
 | `/key` | this key's limit, usage and remaining |
+| `/image`, `/say`, `/transcribe`, `/translate`, `/video`, `/voice` | one media request without changing model; see [Images, speech, video and voice](media.md) |
 | `/export [options]` | save a usage CSV under `rapidcode-output/` (same options as `rapidcode export`) |
 | `/request <id>` | cost, tokens and latency of one request; alias `/req` |
 | `/topup [--wait]` | open the Rapid Router dashboard to add credit; `--wait` confirms in the terminal when the credit lands |
@@ -93,7 +94,7 @@ The current model's kind decides:
 | `translate` | `hi-IN Hello` style: target language code, then text (default `hi-IN`) |
 | `video` | asks for confirmation (billed when the render starts), polls, saves the MP4 |
 
-Media results are noted in the conversation so a chat model can refer to them later. Set `RAPIDCODE_NO_OPEN=1` to stop files opening automatically.
+Prompts may start with the same options as the one-shot commands (`--n 2 ...`, `--voice meera ...`). Media results are noted in the conversation so a chat model can refer to them later. `--no-open` or `RAPIDCODE_NO_OPEN=1` stops files opening automatically. See [Images, speech, video and voice](media.md).
 
 ## Errors
 

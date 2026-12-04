@@ -17,7 +17,7 @@ Credential tiers (from Rapid Router's OpenAPI security schemes):
 | --- | --- | --- | --- |
 | Chat, tools, streaming, structured output | A | session, `-p` | M1, M2 |
 | Anthropic-format and Responses-format calls | A | `--wire anthropic\|responses` | M5 |
-| Image, speech, transcription, translation, video, voice | A | `/image`, `/say`, ... | M4 |
+| Image, speech, transcription, translation, video, voice | A | `/image`, `/say`, `/transcribe`, `/translate`, `/video`, `/voice` | done (M4) |
 | Fanout compare, Batch API | A | `/compare`, `batch` | M5 |
 | Embeddings, rerank, decisions | A | `rapidcode embed`, `rerank`, `decide` | M7 |
 | Model catalogue, endpoints, uptime | none | `models`, `/models` | M1 |

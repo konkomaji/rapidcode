@@ -9,16 +9,18 @@ async function errorFrom(res: Response): Promise<ApiError> {
   const text = await res.text().catch(() => "")
   let code = "http_" + res.status
   let msg = text.slice(0, 300)
+  let details: Record<string, unknown> | undefined
   try {
     const j = JSON.parse(text)
     if (j?.error) {
       code = j.error.code ?? j.error.type ?? code
       msg = j.error.message ?? msg
+      if (typeof j.error === "object") details = j.error
     }
   } catch {
     /* keep raw text */
   }
-  return new ApiError(res.status, String(code), String(msg || res.statusText), res.headers.get("x-request-id") ?? undefined)
+  return new ApiError(res.status, String(code), String(msg || res.statusText), res.headers.get("x-request-id") ?? undefined, details)
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {

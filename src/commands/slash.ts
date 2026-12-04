@@ -7,6 +7,7 @@ import type { SessionInfo } from "../session/store.js"
 import { MODES, type Mode } from "../permissions/permissions.js"
 import { parseUsd, type BudgetGuard } from "../core/budget.js"
 import { c, num, trunc, usd } from "../tui/ui.js"
+import type { MediaKind } from "../modalities/media.js"
 
 /** What a slash command may use. Implemented by the REPL. */
 export interface CommandHost {
@@ -27,6 +28,8 @@ export interface CommandHost {
   /** Run an abortable network action with a spinner; errors are printed, not thrown. */
   run<T>(label: string, fn: (signal: AbortSignal) => Promise<T>): Promise<T | undefined>
   budget: BudgetGuard
+  /** Run one media request (image, speech, ...) without changing the current model. */
+  oneShot(kind: MediaKind, args: string): Promise<void>
 }
 
 export type CommandResult = "exit" | void
@@ -261,6 +264,42 @@ export const COMMANDS: Command[] = [
       const s = Number.isInteger(n) && n >= 1 && n <= list.length ? list[n - 1] : list.find((x) => x.id === pick)
       if (s) h.resumeFrom(s.file)
     },
+  },
+  {
+    name: "image",
+    usage: "/image [--model m] [--edit file] [--n 1-4] <prompt>",
+    summary: "generate an image, or edit one with --edit (and --mask)",
+    run: (h, args) => h.oneShot("image", args),
+  },
+  {
+    name: "say",
+    usage: "/say [--model m] [--voice v] [--lang hi-IN] <text>",
+    summary: "text to speech, saved and played",
+    run: (h, args) => h.oneShot("tts", args),
+  },
+  {
+    name: "transcribe",
+    usage: "/transcribe [--model m] [--lang l] <audio file>",
+    summary: "speech to text from a wav or mp3 file",
+    run: (h, args) => h.oneShot("stt", args),
+  },
+  {
+    name: "translate",
+    usage: "/translate [--to ta-IN] [--from en-IN] <text>",
+    summary: "translate text (default to hi-IN, source detected)",
+    run: (h, args) => h.oneShot("translate", args),
+  },
+  {
+    name: "video",
+    usage: "/video [--model m] <prompt> | /video --resume <id>",
+    summary: "render a video (billed when the render starts); --resume fetches a running one",
+    run: (h, args) => h.oneShot("video", args),
+  },
+  {
+    name: "voice",
+    usage: "/voice [--model chat-model] [--voice v] <audio file>",
+    summary: "ask by voice: transcript, reply text and a spoken reply",
+    run: (h, args) => h.oneShot("voice", args),
   },
   {
     name: "balance",

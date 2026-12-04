@@ -104,6 +104,8 @@ Tests: account command rendering against recorded fixtures, budget-guard unit te
 
 **Goal:** every Rapid Router media model usable from the same session.
 
+**Status:** implemented on `main`. One-shot commands with `--model`, mode-follow prompts with the same flags, image edit, video resume, `/voice`, safe downloads, magic-byte types, sanitised non-overwriting outputs, `--no-open`. Mock-server tests for every endpoint, magic-byte and path tests (`test/unit/media.test.ts`, `test/integration/media.test.ts`). Opt-in live suite `npm run smoke` (`test/smoke/media.smoke.ts`) written; not yet run against the live API (needs a key). Request and response shapes follow the live OpenAPI 1.0.0 (checked 2026-12-04). Open: a live smoke run; the picker does not yet flag edit-capable models.
+
 Deliverables `[seed: modalities/media.ts]`
 - Mode follows the selected model's kind: typing a prompt while an image model is selected generates an image
 - One-shot commands that do not change mode: `/image`, `/say`, `/transcribe`, `/translate`, `/video`, `/voice`, each with `--model`

@@ -23,6 +23,7 @@ Options:
   --max-cost <usd>      session spend cap: warn at 80%, stop at 100%
   --max-turn-cost <usd> spend cap for one turn (a message and its tool steps)
   --no-tools            chat only, no file or shell tools
+  --no-open             save media without opening it in the OS viewer
   -v, --version         print the version
   -h, --help            print this help
 
@@ -33,6 +34,7 @@ Environment:
   RAPIDCODE_HOME        state directory (default ~/.rapidcode)
   RAPIDCODE_BASE_URL    API base (https only, or localhost)
   RAPIDCODE_MAX_COST_USD, RAPIDCODE_MAX_TURN_COST_USD   default caps
+  RAPIDCODE_NO_OPEN     same as --no-open
   NO_COLOR              disable colour
 
 In the session, /help lists commands. Switching model keeps the conversation.
@@ -191,6 +193,8 @@ async function main(): Promise<number> {
     allowYolo: Boolean(args.yolo),
     maxSteps: args.maxSteps,
     budget,
+    mediaDefaults: { ...cfg.defaults },
+    openOutputs: args.noOpen || process.env.RAPIDCODE_NO_OPEN ? false : undefined,
     balance: new BalanceWatch(async () => balanceInr(await client.data("/credits", undefined, "GET")), resolveLowBalance(cfg)),
   })
   repl.banner()

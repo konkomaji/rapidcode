@@ -58,16 +58,19 @@ Defaults per kind are remembered in config, so `/image a hornbill` after earlier
 Each handler implements:
 
 ```ts
-interface Handler {
-  kind: Kind
-  run(client: Client, model: string, input: string, opts: Opts, signal: AbortSignal): Promise<{ cost: number; files: string[] }>
-}
+// src/modalities/media.ts (implemented in M4)
+type Handler = (client: Client, model: string, input: string, opts: MediaOpts) => Promise<MediaResult>
+// MediaOpts: flags (leading --options), signal, cwd, open, print, pollMs/pollTimeoutMs
+// MediaResult: { cost, files, text?, note? }; BilledError carries spend when a failure came after billing
 ```
+
+The REPL runs every handler through one path (`runMedia`): flag check, spend caps, video confirmation, the call, then ledger and history note. Typed prompts in a media mode and the one-shot commands share it.
 
 Shared rules
 - Outputs go under `rapidcode-output/` in the current directory, named `<kind>-<ISO time>[-n].<ext>`. The extension comes from magic bytes, not from the server.
 - Remote URLs (video, some images) must be `https`, are downloaded with a size cap (default 500 MB for video, 50 MB otherwise) and a content-type allow-list.
-- Opening files uses the OS default viewer through a detached process and can be disabled (`--no-open`).
+- Opening files uses the OS default viewer through a detached process and can be disabled (`--no-open`, `RAPIDCODE_NO_OPEN`).
+- Types come from magic bytes (png, jpg, webp, gif, wav, mp3, aac, ogg, flac, m4a, mp4, mov, webm); a result of the wrong type is refused. Saves use exclusive create, so nothing is overwritten, and names pass through `safeName`.
 - Cost is printed after every call and added to the ledger; a failure prints the provider error and states that nothing was billed when that is documented to be true.
 
 Per kind

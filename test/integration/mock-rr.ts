@@ -18,6 +18,8 @@ export interface Mock {
   credits: number[]
   /** Runtime keys known to the provisioning routes. */
   keys: any[]
+  /** Status polls each video id has had. */
+  videoPolls: Map<string, number>
   close(): Promise<void>
 }
 
@@ -31,7 +33,9 @@ export const MOCK_MODELS = {
 }
 export const MOCK_MEDIA = { ok: true, data: [{ id: "mock/img", kind: "image", provider: "mock" }] }
 
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
+export const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
+export const WAV = Buffer.concat([Buffer.from("RIFF", "latin1"), Buffer.from([0x24, 0, 0, 0]), Buffer.from("WAVEfmt ", "latin1"), Buffer.alloc(24)])
+export const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom", "latin1"), Buffer.alloc(12)])
 
 function chunk(obj: unknown): string {
   return `data: ${JSON.stringify(obj)}\n\n`
@@ -60,6 +64,66 @@ export async function startMock(): Promise<Mock> {
   const keys: any[] = []
   let keySeq = 0
   const MGMT = "Bearer sk-rr-mgmt-test"
+
+  const videoPolls = new Map<string, number>()
+
+  /**
+   * Media endpoints. Magic models: mock/fail (400 before billing), mock/img-url (image by link),
+   * mock/vsync (video done at once), mock/vfail (render fails after start), mock/voicefail (502 after STT billed).
+   * Files: /files/v.mp4, /files/i.png, /files/page.html (not media), /files/big (over any cap).
+   */
+  function media(path: string, body: any, req: http.IncomingMessage, res: http.ServerResponse): boolean {
+    const origin = `http://${req.headers.host}`
+    const model: string = body?.model ?? ""
+    const fail = () => json(res, 400, { ok: false, error: { code: "bad_request", message: "the provider rejected the prompt" } })
+    if (path.startsWith("/files/")) {
+      const f = path.slice(7)
+      if (f === "v.mp4") return res.writeHead(200, { "content-type": "video/mp4", "content-length": String(MP4.length) }), res.end(MP4), true
+      if (f === "i.png") return res.writeHead(200, { "content-type": "image/png" }), res.end(PNG), true
+      if (f === "page.html") return res.writeHead(200, { "content-type": "text/html" }), res.end("<html></html>"), true
+      if (f === "big") return res.writeHead(200, { "content-type": "video/mp4", "content-length": String(600 * 1024 * 1024) }), res.end(), true
+      return json(res, 404, { ok: false }), true
+    }
+    if (path === "/images/generations") {
+      if (model === "mock/fail") return fail(), true
+      const item = model === "mock/img-url" ? { url: origin + "/files/i.png" } : { b64_json: PNG.toString("base64") }
+      return json(res, 200, { ok: true, data: { data: Array.from({ length: body?.n ?? 1 }, () => item), cost: 0.02 * (body?.n ?? 1) } }), true
+    }
+    if (path === "/images/edits") {
+      if (model === "mock/fail" || !/^data:image\/(png|jpeg|webp);base64,|^https:\/\//.test(body?.image ?? "")) return fail(), true
+      return json(res, 200, { ok: true, data: { data: [{ b64_json: PNG.toString("base64") }], cost: 0.03 } }), true
+    }
+    if (path === "/audio/speech") {
+      if (model === "mock/fail") return fail(), true
+      return json(res, 200, { ok: true, data: { model, audio: WAV.toString("base64"), format: "wav", cost: 0.004 } }), true
+    }
+    if (path === "/audio/transcriptions") {
+      if (!body?.audio_b64) return fail(), true
+      return json(res, 200, { ok: true, data: { model, text: "hello from the mock", language_code: body.language ?? "en-IN", billed_minutes: 1, cost: 0.006 } }), true
+    }
+    if (path === "/translate") {
+      return json(res, 200, { ok: true, data: { model: "sarvam/mayura", translated_text: `[${body?.target_language_code}] ${body?.input}`, source_language_code: body?.source_language_code ?? "en-IN", cost: 0.001 } }), true
+    }
+    if (path === "/videos/generations") {
+      if (model === "mock/fail") return json(res, 502, { ok: false, error: { code: "provider_error", message: "Video provider failed to start" } }), true
+      if (model === "mock/vsync") return json(res, 200, { ok: true, data: { model, id: "vsync_1", status: "done", video: origin + "/files/v.mp4", cost: 0.4 } }), true
+      const id = model === "mock/vfail" ? "vid_fail" : model === "mock/vslow" ? "vid_slow" : "vid_1"
+      return json(res, 200, { ok: true, data: { model, id, status: "processing", poll: "/v1/videos/generations/status", cost: 0.5 } }), true
+    }
+    if (path === "/videos/generations/status") {
+      const id: string = body?.id ?? ""
+      const n = (videoPolls.get(id) ?? 0) + 1
+      videoPolls.set(id, n)
+      if (id === "vid_fail") return json(res, 200, { ok: true, data: { id, status: "failed", video: null, message: "content policy" } }), true
+      if (id === "vid_slow" || n < 2) return json(res, 200, { ok: true, data: { id, status: "processing", progress: 0.5, video: null } }), true
+      return json(res, 200, { ok: true, data: { id, status: "done", progress: 1, video: origin + "/files/v.mp4" } }), true
+    }
+    if (path === "/voice/chat") {
+      if (model === "mock/voicefail") return json(res, 502, { ok: false, error: { code: "provider_error", message: "chat stage failed", billed_stages: ["stt"] } }), true
+      return json(res, 200, { ok: true, data: { transcript: "what is chai", reply_text: "Tea with spices.", audio_b64: WAV.toString("base64"), audio_mime: "audio/wav", models: { stt: "mock/stt", chat: model || "mock/a", tts: "mock/tts" }, usage: { stt_cost_usd: 0.001, chat_cost_usd: 0.002, tts_cost_usd: 0.003, cost_usd_total: 0.006 } } }), true
+    }
+    return false
+  }
 
   /** Provisioning, analytics (management key) and /generation (runtime key). */
   function account(path: string, body: any, req: http.IncomingMessage, res: http.ServerResponse): boolean {
@@ -130,12 +194,12 @@ export async function startMock(): Promise<Mock> {
     if (path === "/models") return json(res, 200, MOCK_MODELS)
     if (path === "/media/models") return json(res, 200, MOCK_MEDIA)
     if (account(path, body, req, res)) return
+    if (media(path, body, req, res)) return
     if (path === "/credits") {
       if (!credits.length) return json(res, 503, { ok: false, error: { code: "unavailable", message: "no balance scripted" } })
       const b = credits.length > 1 ? credits.shift()! : credits[0]
       return json(res, 200, { ok: true, data: { balance_inr: b, transactions: [] } })
     }
-    if (path === "/images/generations") return json(res, 200, { ok: true, data: { data: [{ b64_json: PNG.toString("base64") }], cost: 0.02 } })
     if (path !== "/chat/completions") return json(res, 404, { ok: false, error: { code: "not_found", message: "no route" } })
 
     const model: string = body?.model ?? ""
@@ -220,6 +284,7 @@ export async function startMock(): Promise<Mock> {
     url: `http://127.0.0.1:${port}/api/v1`,
     requests,
     credits,
+    videoPolls,
     keys,
     chatRequests: () => requests.filter((r) => r.path === "/chat/completions"),
     close: () =>

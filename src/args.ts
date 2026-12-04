@@ -8,6 +8,7 @@ export interface Args {
   yolo?: boolean
   maxSteps?: number
   noTools?: boolean
+  noOpen?: boolean
   maxCost?: string
   maxTurnCost?: string
   error?: string
@@ -51,6 +52,7 @@ export function parseArgs(argv: string[]): Args {
       if (v !== undefined && (!Number.isInteger(n) || n < 1)) a.error = "--max-steps must be a positive integer"
       a.maxSteps = n
     } else if (x === "--no-tools") a.noTools = true
+    else if (x === "--no-open") a.noOpen = true
     else if (is("--max-cost")) a.maxCost = usdArg(val("--max-cost"), "--max-cost", a)
     else if (is("--max-turn-cost")) a.maxTurnCost = usdArg(val("--max-turn-cost"), "--max-turn-cost", a)
     else a.error = `unknown option: ${x}`
