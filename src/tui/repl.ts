@@ -35,7 +35,7 @@ import type { Choice, DialogSpec } from "./screen.js"
 import { connectAll, readProjectMcp, type McpClient, type McpServerConfig } from "../mcp/client.js"
 import { expandTemplate, loadCustomCommands, type CustomCommand } from "../project/commands.js"
 import { countHooks, HOOK_EVENTS, HookRunner, mergeHooks, readProjectHooks, type HookConfig } from "../hooks/hooks.js"
-import { box, c, diffRows, glyph, mark, num, oneLine, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
+import { box, c, diffRows, glyph, mark, num, toolLabel, oneLine, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
 import { ISSUES_URL, REPO_URL, Stars } from "./stars.js"
 import { home as stateHome } from "../core/config.js"
 
@@ -177,6 +177,8 @@ export class Repl implements CommandHost {
   private welcomePending = false
   private stars?: Stars
   private feedbackRating?: number
+  /** The approval box showed this call's diff; the result line does not repeat it. */
+  private diffShown = false
   private balanceTimer?: NodeJS.Timeout
   private out: Writable
   private busy?: AbortController
@@ -796,7 +798,7 @@ export class Repl implements CommandHost {
     const ui: AgentUI = {
       onStep: () => {
         stop()
-        stop = spinner("thinking")
+        stop = spinner("Thinking")
       },
       onText: (s) => {
         stop()
@@ -808,7 +810,7 @@ export class Repl implements CommandHost {
         stop()
         endLine()
         this.print(c.yellow("  " + m))
-        stop = spinner("thinking")
+        stop = spinner("Thinking")
       },
       confirmSpend: async (m) => {
         stop()
@@ -820,18 +822,25 @@ export class Repl implements CommandHost {
         stop()
         endLine()
         this.print(c.dim(m))
-        stop = spinner("summarising older turns")
+        stop = spinner("Summarising older turns")
       },
-      onToolStart: (_call, summary) => {
+      onToolStart: (call, summary) => {
         stop()
         endLine()
-        this.print(`${c.accent(glyph.dot)} ${c.bold(oneLine(summary))}`)
-        stop = spinner("running")
+        const t = toolLabel(call.function.name, call.function.arguments, summary)
+        this.print(`${c.accent(glyph.dot)} ${c.bold(oneLine(t.name))}${t.arg ? c.dim("(") + oneLine(t.arg) + c.dim(")") : ""}`)
+        stop = spinner("Running")
       },
       onToolEnd: (_call, r) => {
         stop()
         const first = (r.display ?? r.content.split("\n")[0] ?? "").slice(0, 160)
         this.print(`  ${c.dim("⎿")}  ${r.isError ? c.red(sanitize(first)) : c.dim(sanitize(first))}`)
+        // the change itself, unless the approval box just showed it
+        if (r.diff && !r.isError && !this.diffShown) {
+          const cols = Math.max(40, ((this.out as NodeJS.WriteStream).columns || 80) - 1)
+          for (const l of diffRows(sanitize(r.diff), Math.min(cols - 5, 116))) this.print("     " + l)
+        }
+        this.diffShown = false
       },
       approve: async (req) => {
         stop()
@@ -881,6 +890,7 @@ export class Repl implements CommandHost {
     if (req.detail) {
       const cols = Math.max(40, ((this.out as NodeJS.WriteStream).columns || 80) - 1)
       for (const l of diffRows(sanitize(req.detail), Math.min(cols - 4, 116))) this.print("    " + l)
+      this.diffShown = true
     }
     const defYes = req.risk === "read" || req.risk === "write"
     const what = req.risk === "exec" ? (req.tool.startsWith("mcp__") ? "Use this tool?" : "Run this command?") : req.risk === "write" ? "Make this change?" : req.risk === "network" ? "Allow network access?" : "Allow this?"

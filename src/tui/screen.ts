@@ -527,7 +527,7 @@ export class Screen implements LineSource {
     if (this.activity) {
       const secs = Math.floor((Date.now() - this.activity.started) / 1000)
       const f = c.accent(frames[this.frame % frames.length])
-      live.push(truncWidth(`${f} ${this.activity.label}${c.dim(` · ${secs}s · esc to stop`)}`, width))
+      live.push(truncWidth(`${f} ${c.accent(this.activity.label + "…")}${c.dim(` (${secs}s · esc to interrupt)`)}`, width))
     } else if (this.queue.length) {
       live.push(c.dim(truncWidth(`queued: ${this.queue[0].replace(/\s+/g, " ")}${this.queue.length > 1 ? ` (+${this.queue.length - 1})` : ""}`, width)))
     }
@@ -590,7 +590,7 @@ export class Screen implements LineSource {
       const hint = menu.length
         ? "↑↓ select · tab complete · enter run · esc close"
         : this.o.busy()
-          ? "esc to stop · type ahead to queue a message"
+          ? "esc to interrupt · type ahead to queue a message"
           : this.label
             ? "enter answer · esc clear"
             : "enter send · alt+enter new line · / commands · ↑ history · esc clear · ctrl+c twice exit"

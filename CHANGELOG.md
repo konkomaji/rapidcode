@@ -10,6 +10,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Esc reacts after 50 ms instead of 500 ms
 - New logo: two chevrons, white then green (`assets/`); the welcome panel draws it in block characters
 - Colours follow the logo: accents (prompt, selection, tool dots, dialog borders, model) in green #42D392 where the terminal has 24-bit colour, bright green elsewhere
+- Tool lines read like Claude Code: `● Update(src/a.ts)`, `● Bash(npm test)`, then `⎿  Updated src/a.ts with 2 additions and 1 removal` and the numbered diff (shown after the change when no approval box showed it already)
+- The activity line shows a green star that grows and shrinks: `✻ Thinking… (3s · esc to interrupt)`
 - Diffs in approvals show line numbers, with removed lines on a red background and added lines on green
 - The old Windows console (cmd without Windows Terminal) gets square corners and an ASCII spinner, which its fonts can show
 - The model is told which model it is, so "which model are you?" gets a straight answer; the base prompt asks for plain, answer-first replies

@@ -30,6 +30,8 @@ export interface ToolResult {
   isError?: boolean
   /** Short line for the terminal; content goes to the model. */
   display?: string
+  /** For file changes: the diff (lineDiff format), shown in the terminal after the change; never sent to the model. */
+  diff?: string
 }
 
 export interface Tool {

@@ -181,9 +181,20 @@ const writeFile: Tool = {
     const p = resolveIn(ctx.cwd, a.path)
     fs.mkdirSync(path.dirname(p), { recursive: true })
     const content = str(a.content)
+    const old = fs.existsSync(p) ? fs.readFileSync(p, "utf8") : undefined
     fs.writeFileSync(p, content)
-    return { content: `Wrote ${Buffer.byteLength(content)} bytes to ${rel(ctx.cwd, p)}`, display: `${content.split("\n").length} lines written` }
+    const diff = lineDiff(old ?? "", content)
+    const display = old === undefined ? `Created ${rel(ctx.cwd, p)} (${content.split("\n").length} lines)` : changeLine("Updated", rel(ctx.cwd, p), diff)
+    return { content: `Wrote ${Buffer.byteLength(content)} bytes to ${rel(ctx.cwd, p)}`, display, diff }
   },
+}
+
+/** "Updated a.ts with 2 additions and 1 removal" from a lineDiff. */
+function changeLine(verb: string, file: string, diff: string): string {
+  const add = diff.split("\n").filter((l) => l.startsWith("+ ")).length
+  const del = diff.split("\n").filter((l) => l.startsWith("- ")).length
+  const n = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`
+  return `${verb} ${file} with ${n(add, "addition")} and ${n(del, "removal")}`
 }
 
 /** Find old in text; on a CRLF file, also try old with CRLF line ends. */
@@ -230,7 +241,8 @@ const editFile: Tool = {
     if (l.n > 1 && a.replace_all !== true) return errorResult(`old_string matches ${l.n} times in ${str(a.path)}; add surrounding lines to make it unique, or set replace_all`)
     const after = a.replace_all === true ? text.split(l.oldS).join(l.newS) : text.replace(l.oldS, () => l.newS)
     fs.writeFileSync(p, after)
-    return { content: `Edited ${rel(ctx.cwd, p)} (${l.n} replacement${l.n > 1 ? "s" : ""})`, display: `${l.n} replacement${l.n > 1 ? "s" : ""}` }
+    const diff = lineDiff(text, after)
+    return { content: `Edited ${rel(ctx.cwd, p)} (${l.n} replacement${l.n > 1 ? "s" : ""})`, display: changeLine("Updated", rel(ctx.cwd, p), diff), diff }
   },
 }
 

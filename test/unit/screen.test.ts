@@ -238,7 +238,7 @@ test("Ctrl+C and Esc while busy interrupt; Ctrl+D on an empty line ends input; s
 
   const stop = spinner("thinking")
   await tick(120)
-  assert.match(s.vt.text(), /thinking · \ds · esc to stop/)
+  assert.match(s.vt.text(), /thinking… \(\ds · esc to interrupt\)/)
   stop()
   await tick()
   assert.doesNotMatch(s.vt.text(), /thinking/)

@@ -194,3 +194,17 @@ test("suggestRule offers the narrowest rule, none for compound commands", () => 
   assert.equal(suggestRule({ tool: "bash", risk: "exec", args: { command: "a && b" }, paths: [] }, root), undefined)
   assert.equal(suggestRule({ tool: "edit_file", risk: "write", args: {}, paths: [path.join(root, "src", "x.ts")] }, root), "edit(src/x.ts)")
 })
+
+test("edit and write results carry a diff for the terminal and a Claude-Code-style summary; the model gets plain text", async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "rc-diff-"))
+  fs.writeFileSync(path.join(d, "f.txt"), "a\nb\nc\n")
+  const r = await T.edit_file.run({ path: "f.txt", old_string: "b", new_string: "B\nB2" }, ctx(d))
+  assert.equal(r.display, "Updated f.txt with 2 additions and 1 removal")
+  assert.match(r.diff ?? "", /^- b$/m)
+  assert.match(r.diff ?? "", /^\+ B2$/m)
+  assert.doesNotMatch(r.content, /B2/)
+  const w = await T.write_file.run({ path: "new.txt", content: "x\ny" }, ctx(d))
+  assert.equal(w.display, "Created new.txt (2 lines)")
+  const o = await T.write_file.run({ path: "new.txt", content: "x\nz" }, ctx(d))
+  assert.equal(o.display, "Updated new.txt with 1 addition and 1 removal")
+})

@@ -68,7 +68,23 @@ export function diffRows(diff: string, width: number): string[] {
   return out
 }
 
-export const frames = legacyConsole ? ["|", "/", "-", "\\"] : ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+/** The activity glyph: a star that grows and shrinks, like Claude Code's; ASCII on the legacy console. */
+export const frames = legacyConsole ? ["|", "/", "-", "\\"] : ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"]
+
+/** Claude-Code-style tool label: Update(src/a.ts), Bash(npm test). */
+export function toolLabel(name: string, argsJson: string, fallback: string): { name: string; arg: string } {
+  const names: Record<string, string> = { read_file: "Read", write_file: "Write", edit_file: "Update", list_files: "List", grep: "Search", bash: "Bash", todo: "Todo", ask_user: "Ask" }
+  let a: Record<string, unknown> = {}
+  try {
+    a = JSON.parse(argsJson || "{}") as Record<string, unknown>
+  } catch {
+    /* malformed: fall back */
+  }
+  const arg = [a.path, a.command, a.pattern, a.url, a.question].find((v) => typeof v === "string" && v) as string | undefined
+  if (names[name]) return { name: names[name], arg: arg ?? (name === "list_files" ? "." : "") }
+  if (name.startsWith("mcp__")) return { name: name.split("__").slice(1).join(" · "), arg: arg ?? "" }
+  return { name, arg: arg ?? fallback }
+}
 
 /** A box around lines (which may hold colour codes), `width` columns wide including the border. */
 export function box(lines: string[], width: number, opts: { title?: string; colour?: (s: string) => string } = {}): string[] {
