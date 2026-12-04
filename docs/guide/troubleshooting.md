@@ -5,7 +5,7 @@
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `rapidcode: command not found` / not recognised | install did not add npm's global folder to `PATH` | run `npm prefix -g` and add its `bin` (macOS/Linux) or the folder itself (Windows) to `PATH`; or use `npm run dev` from a clone |
-| `No API key. Set RAPIDROUTER_API_KEY` and exit code 2 | no key, and input is not a terminal so it cannot ask | set the variable ([Installation](installation.md#set-your-api-key)) |
+| `No API key. Run rapidcode login, or set RAPIDROUTER_API_KEY` and exit code 2 | no key, and input is not a terminal so it cannot ask | run `rapidcode login` in a terminal, or set the variable ([Installation](installation.md#or-set-an-api-key-yourself)) |
 | `holds a management key` | `sk-rr-mgmt-` key given | use a runtime key `sk-rr-v1-...` |
 | `RAPIDCODE_BASE_URL must use https` | plain-http base URL | use https, or `http://localhost` for a local mock |
 | `model catalog unavailable` | offline or the catalog endpoint failed, and no cache yet | check the network; `/models --refresh`; you can still `/model vendor/name` by exact id |

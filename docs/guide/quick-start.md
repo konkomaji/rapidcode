@@ -41,9 +41,9 @@ After every reply a line shows tokens, cost and the session total:
 When the agent wants to edit a file or run a command, it asks first:
 
 ```
-  ? edit src/api.ts  (file change)
-    - const retries = 1
-    + const retries = 3
+    12   const timeout = 5000
+    13 - const retries = 1
+    13 + const retries = 3
 ╭─ Make this change? ─────────────────────────────╮
 │ › 1. Yes                                        │
 │   2. Yes, and don't ask again  edit(src/api.ts) │

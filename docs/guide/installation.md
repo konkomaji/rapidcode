@@ -1,6 +1,6 @@
 # Installation
 
-RapidCode is not published to the npm registry yet. Install it from GitHub, or run it from a clone.
+RapidCode is not published to the npm registry yet. Install it from a clone of the GitHub repository, as below.
 
 ## Requirements
 
