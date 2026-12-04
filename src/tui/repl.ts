@@ -35,7 +35,7 @@ import type { Choice, DialogSpec } from "./screen.js"
 import { connectAll, readProjectMcp, type McpClient, type McpServerConfig } from "../mcp/client.js"
 import { expandTemplate, loadCustomCommands, type CustomCommand } from "../project/commands.js"
 import { countHooks, HOOK_EVENTS, HookRunner, mergeHooks, readProjectHooks, type HookConfig } from "../hooks/hooks.js"
-import { box, c, glyph, num, oneLine, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
+import { box, c, diffRows, glyph, mark, num, oneLine, sanitize, shortCwd, spinner, trunc, usd } from "./ui.js"
 import { ISSUES_URL, REPO_URL, Stars } from "./stars.js"
 import { home as stateHome } from "../core/config.js"
 
@@ -392,7 +392,7 @@ export class Repl implements CommandHost {
         /* remembering the model is a convenience */
       }
     }
-    this.print(`switched to ${c.cyan(e.id)} ${c.dim(`[${e.kind}]`)}`)
+    this.print(`switched to ${c.accent(e.id)} ${c.dim(`[${e.kind}]`)}`)
     if (e.kind !== "chat") {
       this.print(c.dim(`  prompts now go to this ${e.kind} model; the conversation is kept for when you return with /chat`))
       return
@@ -438,7 +438,7 @@ export class Repl implements CommandHost {
     const loaded = loadSession(file)
     this.session = Session.resume(loaded, (id) => findExact(this.catalog, id), this.session.model)
     this.print(
-      `resumed ${loaded.history.length} messages on ${c.cyan(this.session.model.id)}` + c.dim(`  (session ${usd(this.session.totalCost)} so far)`),
+      `resumed ${loaded.history.length} messages on ${c.accent(this.session.model.id)}` + c.dim(`  (session ${usd(this.session.totalCost)} so far)`),
     )
   }
 
@@ -547,7 +547,7 @@ export class Repl implements CommandHost {
   statusLine(): string {
     const s = this.session
     const media = s.kind !== "chat"
-    const parts = [c.cyan(s.model.id) + (media ? c.magenta(` [${s.kind}]`) : "")]
+    const parts = [c.accent(s.model.id) + (media ? c.magenta(` [${s.kind}]`) : "")]
     if (!media && this.mode !== "default") parts.push(modeLabel(this.mode))
     const b = this.opts.balance
     if (b?.last) {
@@ -571,7 +571,7 @@ export class Repl implements CommandHost {
   private promptText(): string {
     const s = this.session
     const media = s.kind !== "chat"
-    const model = c.cyan(s.model.id) + (media ? c.magenta(` [${s.kind}] ◆`) : "")
+    const model = c.accent(s.model.id) + (media ? c.magenta(` [${s.kind}] ◆`) : "")
     const mode = this.mode === "default" || media ? "" : "  " + modeLabel(this.mode)
     return `${model}${mode}  ${c.dim(usd(s.totalCost))}  ${c.dim(shortCwd(this.opts.cwd))} > `
   }
@@ -611,7 +611,7 @@ export class Repl implements CommandHost {
     const s = this.session
     if (this.screen) return void (this.welcomePending = true)
     this.print(`${c.bold("rapidcode")} ${this.opts.version ?? ""} ${c.dim("· unofficial terminal companion for Rapid Router")}`)
-    this.print(`  model ${c.cyan(s.model.id)} ${c.dim(`[${s.kind}]`)}   cwd ${shortCwd(this.opts.cwd)}`)
+    this.print(`  model ${c.accent(s.model.id)} ${c.dim(`[${s.kind}]`)}   cwd ${shortCwd(this.opts.cwd)}`)
     if (s.history.length) this.print(c.dim(`  resumed ${s.history.length} messages · ${usd(s.totalCost)} spent so far`))
     for (const n of this.opts.notes ?? []) this.print(c.yellow("  " + n))
     if (this.instructions.length) {
@@ -633,12 +633,12 @@ export class Repl implements CommandHost {
     const w = Math.min(cols, 84)
     this.stars = new Stars(stateHome())
     this.stars.refresh()
-    // the mark: a lowercase r with a green cursor, two rows tall
+    // the mark: two chevrons, white then green (logo concept B)
     const lines = [
-      `${c.bold("█▀▀")} ${c.green("█")}  ${c.bold("RapidCode")} ${c.dim(this.opts.version ?? "")}`,
-      `${c.bold("█  ")} ${c.green("█")}  ${c.dim("every model on Rapid Router, in your terminal · unofficial")}`,
+      `${mark()[0]}  ${c.bold("RapidCode")} ${c.dim(this.opts.version ?? "")}`,
+      `${mark()[1]}  ${c.dim("every model on Rapid Router, in your terminal · unofficial")}`,
       "",
-      `${c.dim("model ")}  ${c.cyan(s.model.id)} ${c.dim(`[${s.kind}]`)}`,
+      `${c.dim("model ")}  ${c.accent(s.model.id)} ${c.dim(`[${s.kind}]`)}`,
       `${c.dim("folder")}  ${shortCwd(this.opts.cwd)}`,
     ]
     if (this.tools.length)
@@ -648,7 +648,7 @@ export class Repl implements CommandHost {
       lines.push(`${c.dim("memory")}  ${this.instructions.map((f) => (f.scope === "user" ? "~/.rapidcode/RAPIDCODE.md" : path.relative(this.opts.cwd, f.path).replace(/\\/g, "/"))).join(", ")}`)
     if (this.custom.length) lines.push(`${c.dim("custom")}  ${this.custom.slice(0, 6).map((x) => "/" + x.name).join(" ")}${this.custom.length > 6 ? " …" : ""}`)
     lines.push("", c.dim("Tips: /model to switch model · /help for commands · /init to set up this project"))
-    for (const l of box(lines, w, { colour: c.green })) this.print(l)
+    for (const l of box(lines, w, { colour: c.accent })) this.print(l)
     for (const n of this.opts.notes ?? []) this.print(c.yellow("  " + n))
     if (this.mode === "yolo") this.print(c.red("  YOLO MODE: every tool call runs without asking, including shell commands."))
   }
@@ -741,9 +741,9 @@ export class Repl implements CommandHost {
       c.dim(`${this.session.history.filter((m) => m.role === "user").length} messages · ${num(t.inTok)} in · ${num(t.outTok)} out · ${usd(this.session.totalCost)} this session`),
       "",
       `${c.yellow("★")} Enjoying it? Star the project on GitHub${n !== undefined ? c.dim(` (${num(n)} star${n === 1 ? "" : "s"} so far)`) : ""}:`,
-      "  " + c.cyan(REPO_URL),
+      "  " + c.accent(REPO_URL),
       this.feedbackRating === 1 ? `${c.red(glyph.dot)} Sorry it went badly. What went wrong? Tell us:` : `${c.green(glyph.dot)} Feedback, ideas or a bug? Tell us:`,
-      "  " + c.cyan(ISSUES_URL),
+      "  " + c.accent(ISSUES_URL),
     ]
     this.out.write(["", ...box(lines, Math.min(cols, 76), { colour: c.dim }), ""].join("\n"))
   }
@@ -825,13 +825,13 @@ export class Repl implements CommandHost {
       onToolStart: (_call, summary) => {
         stop()
         endLine()
-        this.print(`  ${c.cyan("●")} ${oneLine(summary)}`)
+        this.print(`${c.accent(glyph.dot)} ${c.bold(oneLine(summary))}`)
         stop = spinner("running")
       },
       onToolEnd: (_call, r) => {
         stop()
         const first = (r.display ?? r.content.split("\n")[0] ?? "").slice(0, 160)
-        this.print(`    ${c.dim("⎿")} ${r.isError ? c.red(sanitize(first)) : c.dim(sanitize(first))}`)
+        this.print(`  ${c.dim("⎿")}  ${r.isError ? c.red(sanitize(first)) : c.dim(sanitize(first))}`)
       },
       approve: async (req) => {
         stop()
@@ -879,9 +879,8 @@ export class Repl implements CommandHost {
   private async approve(req: ApprovalRequest): Promise<ApprovalAnswer> {
     if (!this.screen) this.print(`  ${c.yellow("?")} ${c.bold(oneLine(req.summary))}  ${c.dim(`(${req.reason})`)}`)
     if (req.detail) {
-      for (const l of sanitize(req.detail).split("\n")) {
-        this.print("    " + (l.startsWith("- ") ? c.red(l) : l.startsWith("+ ") ? c.green(l) : c.dim(l)))
-      }
+      const cols = Math.max(40, ((this.out as NodeJS.WriteStream).columns || 80) - 1)
+      for (const l of diffRows(sanitize(req.detail), Math.min(cols - 4, 116))) this.print("    " + l)
     }
     const defYes = req.risk === "read" || req.risk === "write"
     const what = req.risk === "exec" ? (req.tool.startsWith("mcp__") ? "Use this tool?" : "Run this command?") : req.risk === "write" ? "Make this change?" : req.risk === "network" ? "Allow network access?" : "Allow this?"

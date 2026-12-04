@@ -526,7 +526,7 @@ export class Screen implements LineSource {
     // activity
     if (this.activity) {
       const secs = Math.floor((Date.now() - this.activity.started) / 1000)
-      const f = c.cyan(frames[this.frame % frames.length])
+      const f = c.accent(frames[this.frame % frames.length])
       live.push(truncWidth(`${f} ${this.activity.label}${c.dim(` · ${secs}s · esc to stop`)}`, width))
     } else if (this.queue.length) {
       live.push(c.dim(truncWidth(`queued: ${this.queue[0].replace(/\s+/g, " ")}${this.queue.length > 1 ? ` (+${this.queue.length - 1})` : ""}`, width)))
@@ -545,11 +545,11 @@ export class Screen implements LineSource {
       d.spec.choices.forEach((ch, i) => {
         const on = i === d.sel
         const text = `${i + 1}. ${ch.label}${ch.hint ? c.dim("  " + ch.hint) : ""}`
-        body.push(on ? c.cyan(`${glyph.sel} `) + c.bold(text) : "  " + text)
+        body.push(on ? c.accent(`${glyph.sel} `) + c.bold(text) : "  " + text)
       })
       const bw = Math.min(width, Math.max(40, Math.min(100, width)))
       boxTop = live.length
-      live.push(...box(body, bw, { title: d.spec.title, colour: c.yellow }))
+      live.push(...box(body, bw, { title: d.spec.title, colour: c.accent }))
       live.push(truncWidth(c.dim(`  ↑↓ select · enter confirm · 1-${d.spec.choices.length} pick · esc ${d.spec.choices.find((x) => x.key === d.spec.escKey)?.label.toLowerCase() ?? "cancel"}`), width))
     } else {
       // input box
@@ -562,12 +562,12 @@ export class Screen implements LineSource {
       live.push(border(glyph.tl + glyph.h.repeat(width - 2) + glyph.tr))
       boxTop = live.length
       ir.rows.forEach((r, i) => {
-        const lead = i === 0 ? c.cyan(glyph.sel) + " " : "  "
+        const lead = i === 0 ? c.accent(glyph.sel) + " " : "  "
         live.push(border(glyph.v) + " " + lead + r + " ".repeat(Math.max(0, inner - strWidth(r))) + " " + border(glyph.v))
       })
       if (!this.buf && !this.label && this.o.placeholder && !this.o.busy()) {
         const ph = truncWidth(this.o.placeholder, inner)
-        live[boxTop] = border(glyph.v) + " " + c.cyan(glyph.sel) + " " + c.dim(ph) + " ".repeat(Math.max(0, inner - strWidth(ph))) + " " + border(glyph.v)
+        live[boxTop] = border(glyph.v) + " " + c.accent(glyph.sel) + " " + c.dim(ph) + " ".repeat(Math.max(0, inner - strWidth(ph))) + " " + border(glyph.v)
       }
       live.push(border(glyph.bl + glyph.h.repeat(width - 2) + glyph.br))
     }
@@ -581,7 +581,7 @@ export class Screen implements LineSource {
       for (let i = start; i < Math.min(menu.length, start + 7); i++) {
         const m = menu[i]
         const name = ("/" + m.name).padEnd(pad)
-        live.push(truncWidth(i === sel ? `${c.cyan("› " + name)} ${m.hint}` : `  ${name} ${c.dim(m.hint)}`, width))
+        live.push(truncWidth(i === sel ? `${c.accent("› " + name)} ${m.hint}` : `  ${name} ${c.dim(m.hint)}`, width))
       }
     }
 

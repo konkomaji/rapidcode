@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Full interface: approvals and yes/no questions open as a dialog box (arrows and Enter, number keys, letter keys, Esc for no) instead of a typed `[y/N]` answer; piped input and `--plain` keep a text question
 - Full interface: the session starts on a clear window with a boxed welcome panel (small RapidCode mark, model, folder, tools, tips); the input sits in a rounded box with a key-hint line under it
 - Esc reacts after 50 ms instead of 500 ms
+- New logo: two chevrons, white then green (`assets/`); the welcome panel draws it in block characters
+- Colours follow the logo: accents (prompt, selection, tool dots, dialog borders, model) in green #42D392 where the terminal has 24-bit colour, bright green elsewhere
+- Diffs in approvals show line numbers, with removed lines on a red background and added lines on green
 - The old Windows console (cmd without Windows Terminal) gets square corners and an ASCII spinner, which its fonts can show
 - The model is told which model it is, so "which model are you?" gets a straight answer; the base prompt asks for plain, answer-first replies
 

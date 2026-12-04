@@ -77,7 +77,7 @@ export async function keyInfo(cl: Client): Promise<void> {
 /** Recharge happens on the website; there is no documented top-up API. */
 export function topup(): void {
   const url = SITE + "/dashboard"
-  console.log(`Opening ${c.cyan(url)}`)
+  console.log(`Opening ${c.accent(url)}`)
   console.log(c.dim("Pick the top-up / billing section there: UPI or card in rupees, GST invoice per top-up."))
   console.log(c.dim("Run /balance after paying to confirm the credit landed."))
   openUrl(url)

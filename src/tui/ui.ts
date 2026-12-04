@@ -1,8 +1,16 @@
 import os from "node:os"
 
 const on = process.stdout.isTTY && !process.env.NO_COLOR
-const w = (a: number, b: number) => (s: string) => (on ? `\x1b[${a}m${s}\x1b[${b}m` : s)
+const w = (a: number | string, b: number) => (s: string) => (on ? `\x1b[${a}m${s}\x1b[${b}m` : s)
+/** 24-bit colour: Windows Terminal, iTerm2, most modern terminals; the legacy console gets the 16 basic colours. */
+const truecolor = /truecolor|24bit/i.test(process.env.COLORTERM ?? "") || Boolean(process.env.WT_SESSION) || /iTerm|vscode|WezTerm|ghostty/i.test(process.env.TERM_PROGRAM ?? "")
+/** Brand colours from the logo: green #42D392 on graphite. */
 export const c = {
+  /** The logo green: prompt, selection, success, the second chevron. */
+  accent: w(truecolor ? "38;2;66;211;146" : 92, 39),
+  /** Diff rows: removed and added lines on a tinted background (plain red/green text without 24-bit colour). */
+  delRow: truecolor ? w("48;2;72;22;26", 49) : w(31, 39),
+  addRow: truecolor ? w("48;2;18;58;38", 49) : w(32, 39),
   bold: w(1, 22),
   dim: w(2, 22),
   red: w(31, 39),
@@ -22,6 +30,43 @@ export const legacyConsole =
 export const glyph = legacyConsole
   ? { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "─", v: "│", sel: ">", ok: "√", no: "x", dot: "*" }
   : { tl: "╭", tr: "╮", bl: "╰", br: "╯", h: "─", v: "│", sel: "›", ok: "✓", no: "✗", dot: "●" }
+
+/** The two-chevron mark in block characters, two rows: white chevron, then green. */
+export function mark(): [string, string] {
+  return [c.bold("▀▄") + " " + c.accent("▀▄"), c.bold("▄▀") + " " + c.accent("▄▀")]
+}
+
+/**
+ * A diff from lineDiff() as Claude-Code-style rows: line numbers in a gutter, removed lines on red, added on green,
+ * context dimmed. `width` is the row width the backgrounds fill.
+ */
+export function diffRows(diff: string, width: number): string[] {
+  let oldN = 1
+  let newN = 1
+  const raw = diff.split("\n")
+  const at = /^ {2}@@ line (\d+)/.exec(raw[0] ?? "")
+  if (at) oldN = newN = Number(at[1])
+  let maxN = oldN
+  for (const l of raw) if (!l.startsWith("  @@") && !l.startsWith("  …")) maxN++
+  const gw = String(maxN).length
+  const out: string[] = []
+  for (const l of raw) {
+    if (l.startsWith("  @@") || l.startsWith("  …") || l.startsWith("  (")) {
+      out.push(c.dim(" ".repeat(gw + 1) + l.trim()))
+      continue
+    }
+    const body = l.slice(2)
+    const fill = (s: string) => s + " ".repeat(Math.max(0, width - strWidth(s)))
+    if (l.startsWith("- ")) out.push(c.delRow(fill(`${String(oldN++).padStart(gw)} - ${truncWidth(body, width - gw - 3)}`)))
+    else if (l.startsWith("+ ")) out.push(c.addRow(fill(`${String(newN++).padStart(gw)} + ${truncWidth(body, width - gw - 3)}`)))
+    else {
+      out.push(c.dim(`${String(newN).padStart(gw)}   `) + truncWidth(body, width - gw - 3))
+      oldN++
+      newN++
+    }
+  }
+  return out
+}
 
 export const frames = legacyConsole ? ["|", "/", "-", "\\"] : ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 

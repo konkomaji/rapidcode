@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-labelledby="t">
+  <title id="t">RapidCode</title>
+  <rect width="32" height="32" rx="8" fill="#F2F2F0"/>
+  <path d="M7.5 10l6 6-6 6" fill="none" stroke="#141615" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M16.5 10l6 6-6 6" fill="none" stroke="#0A7350" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

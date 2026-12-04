@@ -182,7 +182,7 @@ export const COMMANDS: Command[] = [
     async run(h, args) {
       let q = args
       if (!q) {
-        h.print(`current: ${c.cyan(h.session.model.id)} ${c.dim(`[${h.session.kind}]`)}`)
+        h.print(`current: ${c.accent(h.session.model.id)} ${c.dim(`[${h.session.kind}]`)}`)
         q = (await h.ask("search models: "))?.trim() ?? ""
         if (!q) return
       }
@@ -303,7 +303,7 @@ export const COMMANDS: Command[] = [
         const t = parseTier(a)
         if (!t) return h.print(c.red("use /tier low, /tier medium or /tier high"))
         h.prefs.costTier = t
-        h.print(`cost tier ${c.cyan(t)}`)
+        h.print(`cost tier ${c.accent(t)}`)
         if (!isAutoModel(h.session.model.id)) h.print(c.dim("  takes effect while rapidrouter/auto is the model (/model rapidrouter/auto)"))
         return
       }
@@ -324,7 +324,7 @@ export const COMMANDS: Command[] = [
       const s = parseSort(a)
       if (!s) return h.print(c.red("use /route price, throughput, latency or default"))
       h.prefs.sort = s
-      h.print(`routing ${c.cyan(s)}`)
+      h.print(`routing ${c.accent(s)}`)
     },
   },
   {

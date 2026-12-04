@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { EventEmitter } from "node:events"
 import { PassThrough } from "node:stream"
 import { Screen, type ScreenOpts } from "../../src/tui/screen.js"
-import { spinner, strWidth, truncWidth, wrapWidth } from "../../src/tui/ui.js"
+import { diffRows, spinner, strWidth, truncWidth, wrapWidth } from "../../src/tui/ui.js"
 
 /** Just enough of a VT100 to check what the user would see: CSI A/B/C/G/H/J/K, CR, LF (no implied CR), scrolling. */
 class VT {
@@ -279,4 +279,10 @@ test("dialog: arrows and Enter pick, numbers and letters pick, Esc gives the esc
   assert.equal(await p, "y")
   assert.equal(screen.hasText(), false)
   screen.close()
+})
+
+test("diff rows: line numbers follow the hunk header; removed and added lines are marked", () => {
+  const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "").trimEnd()
+  const rows = diffRows("  @@ line 11\n  a\n- b\n+ B\n+ C\n  d", 30).map(strip)
+  assert.deepEqual(rows, ["   @@ line 11", "11   a", "12 - b", "12 + B", "13 + C", "14   d"])
 })
