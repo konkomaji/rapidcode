@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2026-12-05
+
+First release candidate for 1.0. Published to npm as `@konkomaji/rapidcode` under the `next` tag; the command is `rapidcode`.
+
+### Added
+- npm package `@konkomaji/rapidcode` with provenance, a CycloneDX SBOM, `SHA256SUMS` and a GitHub build attestation on each release
+- The npm package runs no install scripts (the `prepare` build step is gone; clones run `npm run build`)
+- Nightly `api-drift` workflow and `scripts/api-drift.mjs`: compare Rapid Router's live OpenAPI with `test/fixtures/openapi.snapshot.json` (51 operations, version 1.0.0, no drift on 2026-12-05)
+
 ### Changed
 - Full interface: approvals and yes/no questions open as a dialog box (arrows and Enter, number keys, letter keys, Esc for no) instead of a typed `[y/N]` answer; piped input and `--plain` keep a text question
 - Full interface: the session starts on a clear window with a boxed welcome panel (small RapidCode mark, model, folder, tools, tips); the input sits in a rounded box with a key-hint line under it

@@ -1,6 +1,6 @@
 # Installation
 
-RapidCode is not published to the npm registry yet. Install it from a clone of the GitHub repository, as below.
+Install RapidCode from npm. The package is `@konkomaji/rapidcode`; the command it installs is `rapidcode` (and the short alias `rcode`).
 
 ## Requirements
 
@@ -8,12 +8,25 @@ RapidCode is not published to the npm registry yet. Install it from a clone of t
 | --- | --- | --- |
 | Node.js | 22 or newer | `node -v` |
 | npm | 10 or newer (comes with Node) | `npm -v` |
-| Git | any recent | `git --version` |
+| Git | only to install from a clone | `git --version` |
 | Rapid Router runtime key | starts with `sk-rr-v1-` | create one in the [Rapid Router dashboard](https://rapidrouter.ai/dashboard) under Keys |
 
 RapidCode has no runtime dependencies. Windows (PowerShell, Windows Terminal), macOS and Linux are supported and tested in CI.
 
 > **Use a capped key.** Give the key a monthly limit in the dashboard. RapidCode's own caps (`--max-cost`, see [Spending](spending.md)) run on your machine; the key limit is the stop that always holds.
+
+## Install from npm
+
+```bash
+npm install -g @konkomaji/rapidcode@next
+rapidcode --version
+```
+
+`@next` installs the current release candidate (1.0.0-rc.1). Once 1.0.0 is out, drop `@next`.
+
+Update: run the same command again. Remove: `npm uninstall -g @konkomaji/rapidcode`.
+
+The unscoped npm package called `rapidcode` is a different project; install the scoped name above.
 
 ## Install from a clone
 
@@ -28,16 +41,17 @@ rapidcode --version
 
 `npm install -g .` puts two commands on your `PATH`, `rapidcode` and the short alias `rcode`, linked to this folder. Keep the folder: the commands run from it.
 
-Update: `git pull`, then `npm ci` and `npm run build`. Remove: `npm uninstall -g rapidcode`.
+Update: `git pull`, then `npm ci` and `npm run build`. Remove: `npm uninstall -g @konkomaji/rapidcode`.
 
-> **Why not `npm install -g github:konkomaji/rapidcode`?** With npm 11 that fails with "tsc is not recognized": npm builds the package in a temporary copy without its dev tools. Use the steps above until RapidCode is on the npm registry.
+> **Why not `npm install -g github:konkomaji/rapidcode`?** With npm 11 that fails with "tsc is not recognized": npm builds the package in a temporary copy without its dev tools. Install from npm, or use the clone steps above.
 
 ## For development
 
 ```bash
 git clone https://github.com/konkomaji/rapidcode.git
 cd rapidcode
-npm ci             # installs dev tools and builds dist/
+npm ci             # installs dev tools
+npm run build      # builds dist/
 npm run check      # optional: typecheck and tests
 ```
 
@@ -119,7 +133,7 @@ Releases on GitHub carry the npm tarball, a CycloneDX SBOM (`rapidcode.cdx.json`
 
 ```bash
 sha256sum -c SHA256SUMS
-gh attestation verify rapidcode-X.Y.Z.tgz --repo konkomaji/rapidcode
+gh attestation verify konkomaji-rapidcode-X.Y.Z.tgz --repo konkomaji/rapidcode
 npm audit signatures        # after npm install: checks the npm provenance
 ```
 

@@ -19,7 +19,7 @@ Two people are involved for any release above a patch: the author and an approve
 
 ```bash
 git switch main && git pull
-git tag -s vX.Y.Z -m "RapidCode vX.Y.Z"
+git tag -s vX.Y.Z -m "RapidCode vX.Y.Z"   # -a when no signing key is set up
 git push origin vX.Y.Z
 ```
 
@@ -37,7 +37,7 @@ Every action in the workflows is pinned to a full commit SHA; Dependabot propose
 
 ## After release
 
-1. Install from npm in a clean directory and run `rapidcode --version`, `npm audit signatures` and `echo hi | rapidcode -p`.
+1. Install from npm in a clean directory (`npm i -g @konkomaji/rapidcode`, or `@next` for a release candidate) and run `rapidcode --version`, `npm audit signatures` and `echo hi | rapidcode -p`.
 2. Smoke test on Windows, macOS and Linux.
 3. Edit the GitHub release notes to add upgrade notes.
 4. Close the milestone and open the next one.
@@ -49,7 +49,7 @@ Anyone can check a release without trusting the maintainers' machines:
 ```bash
 gh release download vX.Y.Z --repo konkomaji/rapidcode
 sha256sum -c SHA256SUMS
-gh attestation verify rapidcode-X.Y.Z.tgz --repo konkomaji/rapidcode
+gh attestation verify konkomaji-rapidcode-X.Y.Z.tgz --repo konkomaji/rapidcode
 ```
 
 ### Reproducible build
@@ -62,7 +62,7 @@ git checkout vX.Y.Z
 npm ci                 # exact devDependency versions from package-lock.json
 npm run build
 npm pack
-sha256sum rapidcode-X.Y.Z.tgz   # must equal the line in SHA256SUMS
+sha256sum konkomaji-rapidcode-X.Y.Z.tgz   # must equal the line in SHA256SUMS
 ```
 
 Use the Node major from the release workflow (22). A different npm major can change the tarball's metadata; in that case compare the unpacked files (`tar -xzf` both, then `diff -r`). Two clean builds on the same machine gave byte-identical tarballs when this was written (2026-12-04).
@@ -80,9 +80,12 @@ Tags like `v0.5.0-rc.1` publish under the `next` dist-tag. Release candidates ru
 
 ## Rollback
 
-`npm deprecate rapidcode@X.Y.Z "reason, use X.Y.Z+1"`. Never unpublish a version that has been installed. Publish a fixed patch quickly and say what happened in the release notes.
+`npm deprecate @konkomaji/rapidcode@X.Y.Z "reason, use X.Y.Z+1"`. Never unpublish a version that has been installed. Publish a fixed patch quickly and say what happened in the release notes.
 
 ## Credentials
+
+- The package is published as `@konkomaji/rapidcode` (the unscoped name `rapidcode` belongs to another project); the command is still `rapidcode`
+- `NPM_TOKEN` is a granular npm token with publish rights on `@konkomaji/rapidcode` only, stored as a repository secret
 
 - The npm token lives only in the repository's encrypted secrets, scoped to publishing this package
 - Rotate it after any maintainer change

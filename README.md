@@ -46,24 +46,23 @@
 
 ## Install in 3 steps
 
-You need **Node.js 22 or newer** ([download](https://nodejs.org)) and **git**. Check with `node --version`.
+You need **Node.js 22 or newer** ([download](https://nodejs.org)). Check with `node --version`.
 
-**1. Get the code and build it**
-
-```bash
-git clone https://github.com/konkomaji/rapidcode.git
-cd rapidcode
-npm ci
-npm run build
-```
-
-**2. Install the `rapidcode` command**
+**1. Install**
 
 ```bash
-npm install -g .
+npm install -g @konkomaji/rapidcode@next
 ```
 
-This links the command to the folder you cloned, so **keep that folder**. To update later: `git pull`, then `npm ci` and `npm run build` again.
+`@next` is the 1.0.0-rc.1 release candidate. The command is `rapidcode` (short alias `rcode`). The unscoped npm package `rapidcode` is a different project.
+
+**2. Check it**
+
+```bash
+rapidcode --version
+```
+
+Prefer to build it yourself? See [Install from a clone](docs/guide/installation.md#install-from-a-clone).
 
 **3. Sign in**
 

@@ -4,7 +4,7 @@ Rapid Router's catalogue and API move quickly. RapidCode reads the live catalogu
 
 ## Detection
 
-- The nightly contract job compares `test/fixtures/openapi.snapshot.json` with `https://rapidrouter.ai/api/openapi.json` and opens an issue when paths, methods, auth schemes or required fields differ.
+- The nightly `api-drift` workflow runs `node scripts/api-drift.mjs`, which compares `test/fixtures/openapi.snapshot.json` with `https://rapidrouter.ai/api/openapi.json`. The run fails (and GitHub notifies the maintainers) when operations, auth schemes or required request fields differ. Run it locally the same way; `--write` refreshes the snapshot.
 - _(planned)_ `rapidcode doctor` will report unknown response shapes it had to ignore.
 - Users report errors with an `x-request-id`.
 
@@ -16,7 +16,7 @@ Rapid Router's catalogue and API move quickly. RapidCode reads the live catalogu
    - behavioural (billing unit, limit, default): update [02](../blueprint/02-rapidrouter-integration.md) and any user-facing cost text
    - breaking (removed or renamed): patch release
 3. **Update the mock server** to match, then the client, then the tests, in that order, so tests prove the new behaviour.
-4. **Refresh the snapshot** only in the same PR that adapts the code.
+4. **Refresh the snapshot** (`node scripts/api-drift.mjs --write`) only in the same PR that adapts the code.
 5. **Note it** in the changelog under "Changed" with the date Rapid Router changed it, if known.
 6. If the change removes a capability RapidCode relied on, update the [parity matrix](../blueprint/11-terminal-parity.md) and tell users plainly in the release notes.
 

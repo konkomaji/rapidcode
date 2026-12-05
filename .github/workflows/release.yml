@@ -39,24 +39,24 @@ jobs:
         run: |
           npm run build
           npm pack
-          ls -l rapidcode-*.tgz
+          ls -l konkomaji-rapidcode-*.tgz
 
       - name: SBOM and checksums
         run: |
           npm sbom --sbom-format cyclonedx --omit dev > rapidcode.cdx.json
-          sha256sum rapidcode-*.tgz rapidcode.cdx.json > SHA256SUMS
+          sha256sum konkomaji-rapidcode-*.tgz rapidcode.cdx.json > SHA256SUMS
           cat SHA256SUMS
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-path: |
-            rapidcode-*.tgz
+            konkomaji-rapidcode-*.tgz
             rapidcode.cdx.json
 
       - name: Publish to npm
         run: |
-          tgz="$(ls rapidcode-*.tgz)"
+          tgz="$(ls konkomaji-rapidcode-*.tgz)"
           case "$GITHUB_REF_NAME" in
             *-*) npm publish "$tgz" --provenance --access public --tag next ;;
             *) npm publish "$tgz" --provenance --access public ;;
@@ -69,6 +69,6 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
-            rapidcode-*.tgz
+            konkomaji-rapidcode-*.tgz
             rapidcode.cdx.json
             SHA256SUMS

@@ -11,7 +11,8 @@
 ```bash
 git clone https://github.com/konkomaji/rapidcode.git
 cd rapidcode
-npm ci                 # also builds dist/ through the prepare script
+npm ci                 # installs dev tools
+npm run build          # builds dist/
 npm run check          # typecheck + tests, must be green
 npm run dev -- --help  # run from source
 ```

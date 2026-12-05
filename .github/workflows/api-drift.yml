@@ -1,0 +1,21 @@
+name: api-drift
+
+# Nightly: compare Rapid Router's live OpenAPI with the committed snapshot.
+# A failed run means the API changed; follow docs/sop/api-drift.md.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - run: node scripts/api-drift.mjs

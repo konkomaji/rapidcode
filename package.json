@@ -1,9 +1,18 @@
 {
-  "name": "rapidcode",
-  "version": "0.0.0",
+  "name": "@konkomaji/rapidcode",
+  "version": "1.0.0-rc.1",
   "description": "RapidCode: an unofficial, open-source terminal coding agent and control plane for Rapid Router. Switch between chat, image, audio and video models mid-session.",
   "type": "module",
   "license": "MIT",
+  "author": "konkomaji",
+  "homepage": "https://konkomaji.com/rapidcode/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/konkomaji/rapidcode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/konkomaji/rapidcode/issues"
+  },
   "keywords": [
     "rapid-router",
     "cli",
@@ -33,7 +42,6 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --import ./test/setup.ts --test \"test/**/*.test.ts\"",
     "check": "npm run typecheck && npm test",
-    "prepare": "tsc",
     "smoke": "node --import tsx --test test/smoke/*.smoke.ts",
     "fuzz": "node --import tsx --import ./test/setup.ts --test test/fuzz/*.test.ts"
   },
@@ -42,5 +50,8 @@
     "tsx": "^4.19.0",
     "typescript": "^7.0.2"
   },
-  "man": "./man/rapidcode.1"
+  "man": "./man/rapidcode.1",
+  "publishConfig": {
+    "access": "public"
+  }
 }

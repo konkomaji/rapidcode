@@ -1,0 +1,6380 @@
+{
+ "components": {
+  "schemas": {
+   "ApiKey": {
+    "properties": {
+     "allowed_models": {
+      "description": "null = every model; otherwise exact ids and 'provider/*' patterns",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "array",
+       "null"
+      ]
+     },
+     "blocked_models": {
+      "description": "Exact ids and 'author/*' patterns this key may never call; null = none",
+      "items": {
+       "type": "string"
+      },
+      "type": [
+       "array",
+       "null"
+      ]
+     },
+     "capture": {
+      "description": "Request/response capture on this key",
+      "type": "boolean"
+     },
+     "capture_days": {
+      "enum": [
+       1,
+       7,
+       30
+      ],
+      "type": "integer"
+     },
+     "created_at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "expires_at": {
+      "format": "date-time",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "guard_pii": {
+      "type": "boolean"
+     },
+     "id": {
+      "type": "string"
+     },
+     "last_used_at": {
+      "format": "date-time",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "limit_remaining_usd": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "limit_reset": {
+      "enum": [
+       "daily",
+       "weekly",
+       "monthly",
+       null
+      ],
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "limit_resets_at": {
+      "format": "date-time",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "limit_spent_usd": {
+      "type": "number"
+     },
+     "limit_usd": {
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "monthly_cap_usd": {
+      "description": "Decimal string, or null for no cap",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     },
+     "prefix": {
+      "description": "First 12 characters of the secret, for display",
+      "type": "string"
+     },
+     "rotated_from": {
+      "description": "Id of the key this one replaced via rotate",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "rpm": {
+      "description": "Per-key requests-per-minute override; null = platform default",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "spend_usd": {
+      "description": "Lifetime spend through this key (decimal string)",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "AuditEvent": {
+    "properties": {
+     "action": {
+      "description": "e.g. key.create, key.update, key.delete, budget.update, org.invite.create, org.member.add, org.member.remove, byok.add, byok.remove",
+      "type": "string"
+     },
+     "actor_email": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "created_at": {
+      "format": "date-time",
+      "type": "string"
+     },
+     "detail": {
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "id": {
+      "type": "string"
+     },
+     "org_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "subject": {
+      "description": "The id the action acted on (key id, provider slug, user id, ...)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "user_id": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "Batch": {
+    "properties": {
+     "completed_at": {
+      "description": "Unix seconds",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "created_at": {
+      "description": "Unix seconds",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "discount_pct": {
+      "type": "number"
+     },
+     "expires_at": {
+      "description": "Unix seconds",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "id": {
+      "type": "string"
+     },
+     "object": {
+      "const": "batch",
+      "type": "string"
+     },
+     "request_counts": {
+      "properties": {
+       "completed": {
+        "type": "integer"
+       },
+       "failed": {
+        "type": "integer"
+       },
+       "total": {
+        "type": "integer"
+       }
+      },
+      "type": "object"
+     },
+     "status": {
+      "enum": [
+       "queued",
+       "running",
+       "completed",
+       "failed",
+       "cancelled",
+       "expired"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "ChatMessage": {
+    "properties": {
+     "content": {
+      "description": "A string, or an array of content parts ({type:\"text\",text} / {type:\"image_url\",image_url:{url}})",
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "items": {
+         "type": "object"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "role": {
+      "enum": [
+       "system",
+       "user",
+       "assistant",
+       "tool"
+      ],
+      "type": "string"
+     },
+     "tool_call_id": {
+      "type": "string"
+     },
+     "tool_calls": {
+      "items": {
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "role",
+     "content"
+    ],
+    "type": "object"
+   },
+   "Error": {
+    "properties": {
+     "error": {
+      "properties": {
+       "code": {
+        "description": "Stable machine-readable code, e.g. bad_request, unauthorized, rate_limited, budget_exceeded",
+        "type": "string"
+       },
+       "message": {
+        "description": "Human-readable explanation",
+        "type": "string"
+       }
+      },
+      "required": [
+       "code",
+       "message"
+      ],
+      "type": "object"
+     },
+     "ok": {
+      "const": false,
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ok",
+     "error"
+    ],
+    "type": "object"
+   },
+   "ModelEndpoints": {
+    "properties": {
+     "data": {
+      "properties": {
+       "endpoints": {
+        "items": {
+         "properties": {
+          "healthy": {
+           "description": "The provider is configured and able to serve",
+           "type": "boolean"
+          },
+          "pricing": {
+           "properties": {
+            "input_per_m": {
+             "type": "number"
+            },
+            "output_per_m": {
+             "type": "number"
+            }
+           },
+           "type": "object"
+          },
+          "provider": {
+           "type": "string"
+          },
+          "stats": {
+           "description": "Last 24 hours of successful traffic on this route",
+           "properties": {
+            "p50_latency_ms": {
+             "type": [
+              "integer",
+              "null"
+             ]
+            },
+            "requests_24h": {
+             "type": "integer"
+            },
+            "throughput_tps": {
+             "description": "Output tokens per second of wall time",
+             "type": [
+              "number",
+              "null"
+             ]
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "id": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     }
+    },
+    "required": [
+     "data"
+    ],
+    "type": "object"
+   },
+   "ModelUptime": {
+    "properties": {
+     "data": {
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "providers": {
+        "items": {
+         "properties": {
+          "buckets": {
+           "items": {
+            "properties": {
+             "availability": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": [
+               "number",
+               "null"
+              ]
+             },
+             "hour": {
+              "format": "date-time",
+              "type": "string"
+             }
+            },
+            "type": "object"
+           },
+           "maxItems": 72,
+           "minItems": 72,
+           "type": "array"
+          },
+          "provider": {
+           "type": "string"
+          }
+         },
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "type": "object"
+     }
+    },
+    "required": [
+     "data"
+    ],
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "apiKeyHeader": {
+    "description": "A Rapid Router API key (sk-rr-...) sent as x-api-key, the header Anthropic SDKs use. Accepted wherever an API key is; not by provisioning or the session-only account routes.",
+    "in": "header",
+    "name": "x-api-key",
+    "type": "apiKey"
+   },
+   "bearerAuth": {
+    "description": "A Rapid Router API key (sk-rr-...) for inference routes, or a dashboard session JWT for account routes.",
+    "scheme": "bearer",
+    "type": "http"
+   },
+   "managementKey": {
+    "description": "A management key (sk-rr-mgmt-...), for the provisioning API only. It can never call inference, and runtime keys cannot call provisioning.",
+    "scheme": "bearer",
+    "type": "http"
+   }
+  }
+ },
+ "info": {
+  "description": "One API for many AI models. Inference endpoints (chat, messages, responses, embeddings, rerank, decisions, media, batches) authenticate with an API key (sk-rr-...); account endpoints (keys, audit) authenticate with a dashboard session JWT, and credits, usage and generation take either. Both go in the Authorization: Bearer header; wherever an API key is accepted it may instead go in an x-api-key header. The provisioning API (/v1/provisioning/keys) takes a management key (sk-rr-mgmt-...) as a bearer token instead. Errors always use the { ok:false, error:{ code, message } } envelope. Key-authenticated inference responses carry X-RateLimit-Limit / -Remaining / -Reset headers, plus Retry-After on 429.",
+  "title": "Rapid Router API",
+  "version": "1.0.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/v1/analytics/meta": {
+   "get": {
+    "description": "Lists the metrics, dimensions and rollups POST /v1/analytics/query understands. Needs a management key (sk-rr-mgmt-...) as the bearer token.",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "dimensions": {
+             "items": {
+              "properties": {
+               "id": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "metrics": {
+             "items": {
+              "properties": {
+               "additive": {
+                "type": "boolean"
+               },
+               "id": {
+                "type": "string"
+               },
+               "label": {
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "rollups": {
+             "items": {
+              "enum": [
+               "none",
+               "day",
+               "week",
+               "month"
+              ],
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing, revoked or non-management key"
+     }
+    },
+    "security": [
+     {
+      "managementKey": []
+     }
+    ],
+    "summary": "What the analytics query accepts (management key)"
+   }
+  },
+  "/v1/analytics/query": {
+   "post": {
+    "description": "The query behind the dashboard's Explore tab. One metric, grouped by one dimension and an optional second, rolled up by day, week or month or not at all. Groups past the top `limit` fold into \"Other\". Window: `days` (rolling, up to 366) or `from`/`to` inclusive IST dates.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "days": {
+          "description": "Rolling window in days (default 30)",
+          "type": "integer"
+         },
+         "from": {
+          "format": "date",
+          "type": "string"
+         },
+         "group": {
+          "default": "model",
+          "enum": [
+           "model",
+           "provider",
+           "key",
+           "app",
+           "user",
+           "kind",
+           "status",
+           "preset",
+           "day",
+           "week",
+           "month"
+          ],
+          "type": "string"
+         },
+         "limit": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer"
+         },
+         "metric": {
+          "default": "spend",
+          "enum": [
+           "spend",
+           "requests",
+           "tokens",
+           "tokens_in",
+           "tokens_out",
+           "tokens_reasoning",
+           "tokens_cached",
+           "errors",
+           "cache_hits",
+           "latency_p50"
+          ],
+          "type": "string"
+         },
+         "rollup": {
+          "default": "none",
+          "enum": [
+           "none",
+           "day",
+           "week",
+           "month"
+          ],
+          "type": "string"
+         },
+         "subgroup": {
+          "description": "A second dimension, from the same list",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "to": {
+          "format": "date",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "additive": {
+             "type": "boolean"
+            },
+            "group": {
+             "type": "string"
+            },
+            "groups": {
+             "description": "Group names in rank order, \"Other\" last when folded",
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "label": {
+             "type": "string"
+            },
+            "metric": {
+             "type": "string"
+            },
+            "rollup": {
+             "type": "string"
+            },
+            "rows": {
+             "items": {
+              "properties": {
+               "group": {
+                "type": "string"
+               },
+               "requests": {
+                "type": "integer"
+               },
+               "subgroup": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "t": {
+                "description": "The time bucket as an IST wall-clock string, null without a rollup",
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "value": {
+                "type": "number"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "subgroup": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "total": {
+             "type": [
+              "number",
+              "null"
+             ]
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Bad window"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing, revoked or non-management key"
+     }
+    },
+    "security": [
+     {
+      "managementKey": []
+     }
+    ],
+    "summary": "Usage grouped by a dimension, optionally over time (management key)"
+   }
+  },
+  "/v1/audio/speech": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "input": {
+          "type": "string"
+         },
+         "language": {
+          "type": "string"
+         },
+         "model": {
+          "type": "string"
+         },
+         "voice": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "model",
+         "input"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "audio": {
+             "description": "Base64 audio bytes",
+             "type": "string"
+            },
+            "cost": {
+             "type": "number"
+            },
+            "format": {
+             "enum": [
+              "mp3",
+              "wav"
+             ],
+             "type": "string"
+            },
+            "model": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown speech model"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Text to speech"
+   }
+  },
+  "/v1/audio/transcriptions": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "audio_b64": {
+          "description": "Base64-encoded audio",
+          "type": "string"
+         },
+         "language": {
+          "type": "string"
+         },
+         "model": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "model",
+         "audio_b64"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "billed_minutes": {
+             "type": "number"
+            },
+            "cost": {
+             "type": "number"
+            },
+            "language_code": {
+             "type": "string"
+            },
+            "model": {
+             "type": "string"
+            },
+            "text": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown transcription model"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Speech to text"
+   }
+  },
+  "/v1/audit": {
+   "get": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "items": {
+            "$ref": "#/components/schemas/AuditEvent"
+           },
+           "type": "array"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid session"
+     }
+    },
+    "summary": "Your audit trail, newest first (dashboard session auth, up to 100 events)"
+   }
+  },
+  "/v1/auth/key": {
+   "get": {
+    "description": "Amounts are in rupees only. Limits and usage are valued at the billing rate of the day, as the dashboard shows them; the balance at the rates its top-ups were paid at.",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "balance_inr": {
+             "description": "Account balance in rupees, as /v1/credits gives it (an org owner's shared wallet when shared)",
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "created_at": {
+             "format": "date-time",
+             "type": "string"
+            },
+            "expires_at": {
+             "format": "date-time",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "is_free_tier": {
+             "type": "boolean"
+            },
+            "is_provisioning_key": {
+             "type": "boolean"
+            },
+            "label": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "limit_inr": {
+             "description": "Spend limit in rupees, rounded to paise; null when the key has none",
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "limit_remaining_inr": {
+             "description": "Rupees left in the current window; null without a limit",
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "limit_reset": {
+             "description": "Window the limit resets on (UTC days); null for a lifetime limit",
+             "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              null
+             ],
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "rate_limit": {
+             "properties": {
+              "interval": {
+               "type": "string"
+              },
+              "requests": {
+               "type": "integer"
+              }
+             },
+             "type": "object"
+            },
+            "usage_inr": {
+             "description": "Rupees spent in the current limit window",
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "usage_lifetime_inr": {
+             "description": "Rupees spent on this key ever",
+             "type": [
+              "number",
+              "null"
+             ]
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown or revoked API key"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "What the calling API key is allowed to do: label, limit, usage, rate limit (rupees only)"
+   }
+  },
+  "/v1/auth/keys": {
+   "post": {
+    "description": "Step 4 of \"Sign in with Rapid Router\". After the user approves at /oauth/authorize?callback_url=...&code_challenge=...&code_challenge_method=S256, the browser lands on callback_url?code=...; the app posts that code with its code_verifier here and receives a new API key on the user's account, billed to the user's credits. No auth: the code plus the matching verifier is the proof. Codes live 10 minutes and are single-use. Rate limited to 10 attempts a minute per IP.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "code": {
+          "type": "string"
+         },
+         "code_verifier": {
+          "description": "The PKCE verifier whose base64url(SHA-256) is the code_challenge",
+          "type": "string"
+         }
+        },
+        "required": [
+         "code",
+         "code_verifier"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "properties": {
+            "data": {
+             "properties": {
+              "key": {
+               "description": "The API key secret (sk-rr-...), returned exactly once",
+               "type": "string"
+              }
+             },
+             "required": [
+              "key"
+             ],
+             "type": "object"
+            },
+            "ok": {
+             "const": true,
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "ok",
+            "data"
+           ],
+           "type": "object"
+          },
+          {
+           "properties": {
+            "key": {
+             "description": "The same secret as data.key",
+             "type": "string"
+            }
+           },
+           "required": [
+            "key"
+           ],
+           "type": "object"
+          }
+         ]
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "bad_request (missing field), bad_code, code_consumed, code_expired or verifier_mismatch"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Too many exchange attempts (see Retry-After)"
+     }
+    },
+    "security": [],
+    "summary": "OAuth PKCE: exchange an authorization code for an API key"
+   }
+  },
+  "/v1/batches": {
+   "get": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "items": {
+            "$ref": "#/components/schemas/Batch"
+           },
+           "type": "array"
+          },
+          "object": {
+           "const": "list",
+           "type": "string"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "List your batches (newest first, up to 100)"
+   },
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "requests": {
+          "items": {
+           "properties": {
+            "body": {
+             "description": "A /v1/chat/completions body (stream not allowed)",
+             "type": "object"
+            },
+            "custom_id": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "body"
+           ],
+           "type": "object"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "type": "array"
+         }
+        },
+        "required": [
+         "requests"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Batch"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid batch"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Create a batch of up to 500 chat completions (standard per-token pricing, 24h window)"
+   }
+  },
+  "/v1/batches/{id}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Batch"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "No such batch"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Fetch one batch"
+   }
+  },
+  "/v1/batches/{id}/cancel": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Batch"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "No such batch"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Batch already finished"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Cancel a queued or running batch"
+   }
+  },
+  "/v1/batches/{id}/results": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "application/x-ndjson: { custom_id, response } or { custom_id, error } per line"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "No such batch"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Batch is still queued or running"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Batch results as JSONL (one line per item, submission order)"
+   }
+  },
+  "/v1/catalog": {
+   "get": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "counts": {
+             "properties": {
+              "authors": {
+               "type": "integer"
+              },
+              "live": {
+               "type": "integer"
+              },
+              "media": {
+               "type": "integer"
+              },
+              "pending": {
+               "type": "integer"
+              }
+             },
+             "type": "object"
+            },
+            "models": {
+             "items": {
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "usd_inr": {
+             "type": [
+              "object",
+              "null"
+             ]
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     }
+    },
+    "security": [],
+    "summary": "Full model catalog (chat, embeddings, rerank, decisions, media) with pricing and live stats"
+   }
+  },
+  "/v1/chat/completions": {
+   "post": {
+    "description": "Runs the prompt on the requested model with automatic provider routing and fallbacks. Set stream:true for server-sent events (text/event-stream) of chat.completion.chunk objects, terminated by data: [DONE]. A model id may carry the :free variant suffix where advertised. Instead of model, a preset name may be sent.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "max_tokens": {
+          "type": "integer"
+         },
+         "messages": {
+          "items": {
+           "$ref": "#/components/schemas/ChatMessage"
+          },
+          "type": "array"
+         },
+         "model": {
+          "description": "Required unless preset is set",
+          "type": "string"
+         },
+         "preset": {
+          "type": "string"
+         },
+         "provider": {
+          "description": "Routing preferences",
+          "type": "object"
+         },
+         "reasoning": {
+          "description": "Unified reasoning controls, e.g. { max_tokens } or { effort }",
+          "type": "object"
+         },
+         "response_format": {
+          "type": "object"
+         },
+         "stop": {
+          "type": [
+           "string",
+           "array"
+          ]
+         },
+         "stream": {
+          "default": false,
+          "type": "boolean"
+         },
+         "temperature": {
+          "type": "number"
+         },
+         "tool_choice": {},
+         "tools": {
+          "items": {
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "top_p": {
+          "type": "number"
+         },
+         "user": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "messages"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "An OpenAI-shape chat.completion object (choices, usage), or an SSE stream when stream:true. When the output limit was lowered so the worst case fits the credit balance, the body (or the final usage chunk of a stream) carries max_tokens_capped: { requested: integer|null, applied: integer, reason: 'balance'|'key_limit'|'budget'|'workspace_budget' }.",
+      "headers": {
+       "X-RR-Max-Tokens-Capped": {
+        "description": "Present only when the output limit was capped to fit the balance: the max_tokens actually applied",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Limit": {
+        "description": "Requests allowed per minute for this key",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Remaining": {
+        "description": "Requests left in the current minute window",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Reset": {
+        "description": "Unix time (seconds) when the window resets",
+        "schema": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "402": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Out of credits, or the key hit its spend limit"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Model not allowed for this key, account budget exceeded, or a guardrail blocked the prompt or the reply (guardrail_blocked)"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Rate limited (see Retry-After)"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Chat completion (OpenAI-compatible)"
+   }
+  },
+  "/v1/chat/fanout": {
+   "post": {
+    "description": "Same body as /v1/chat/completions but with models (an array of up to 4 ids) instead of model. Each model runs as a full, individually billed chat completion. Streaming is not supported. The key is checked per inner request, so an invalid key shows up as a 401 in each result.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "messages": {
+          "items": {
+           "$ref": "#/components/schemas/ChatMessage"
+          },
+          "type": "array"
+         },
+         "models": {
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "type": "array"
+         }
+        },
+        "required": [
+         "models",
+         "messages"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "results": {
+             "items": {
+              "properties": {
+               "body": {
+                "description": "The inner response body (chat.completion or error envelope)",
+                "type": "object"
+               },
+               "model": {
+                "type": "string"
+               },
+               "status": {
+                "description": "HTTP status of the inner completion",
+                "type": "integer"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "models missing, more than 4 models, or stream:true"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Neither an Authorization nor an x-api-key header was sent"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Run one prompt on up to 4 models at once"
+   }
+  },
+  "/v1/credits": {
+   "get": {
+    "description": "x-api-key is read when no Authorization header is sent. With an API key the answer is rupees only: every *_usd field, inr_rate and booked_inr_rate are left out. A dashboard session gets both currencies.",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "balance_inr": {
+             "description": "The balance in rupees, rounded to paise: at the rates its top-ups were paid at, or at inr_rate when the wallet has no paid rupee top-up. Null only when no rate is available",
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "balance_shared": {
+             "description": "True when the balance shown is an org owner's shared wallet",
+             "type": "boolean"
+            },
+            "balance_usd": {
+             "description": "Decimal string; the number 0 when the account has never held a balance. For a shared org balance, the owner's wallet",
+             "type": [
+              "string",
+              "number"
+             ]
+            },
+            "booked_inr_rate": {
+             "description": "balance_inr / balance_usd",
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "inr_rate": {
+             "description": "Today's USD to INR billing rate, what a new top-up is charged at",
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "transactions": {
+             "description": "The caller's own last 50 ledger rows, newest first",
+             "items": {
+              "properties": {
+               "created_at": {
+                "format": "date-time",
+                "type": "string"
+               },
+               "delta_usd": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "inr": {
+                "description": "The row in rupees at its booked rate: a top-up at its own order's rate, anything else at booked_inr_rate",
+                "type": [
+                 "number",
+                 "null"
+                ]
+               },
+               "kind": {
+                "type": "string"
+               },
+               "ref": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid session, or unknown/revoked API key"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Credit balance and recent transactions (session JWT or API key)"
+   }
+  },
+  "/v1/decisions": {
+   "post": {
+    "description": "Decision models (google/gemini-decision-1) never generate text: each named question is answered with probabilities and a confidence in one pass, up to 1,000 questions per request. Input is a string or content blocks (text, and image/audio/video/PDF as { type, data (base64), mime_type }). Billed on input tokens only; there are no output tokens.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "input": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "items": {
+             "properties": {
+              "data": {
+               "type": "string"
+              },
+              "mime_type": {
+               "type": "string"
+              },
+              "text": {
+               "type": "string"
+              },
+              "type": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "type"
+             ],
+             "type": "object"
+            },
+            "type": "array"
+           }
+          ]
+         },
+         "model": {
+          "example": "google/gemini-decision-1",
+          "type": "string"
+         },
+         "questions": {
+          "additionalProperties": {
+           "properties": {
+            "criteria": {
+             "description": "choice: an object of option -> description (2 to 255 options). score: an array of rubric levels, lowest first."
+            },
+            "instructions": {
+             "type": "string"
+            },
+            "type": {
+             "enum": [
+              "noul",
+              "choice",
+              "score"
+             ],
+             "type": "string"
+            }
+           },
+           "required": [
+            "type",
+            "instructions"
+           ],
+           "type": "object"
+          },
+          "maxProperties": 1000,
+          "type": "object"
+         }
+        },
+        "required": [
+         "model",
+         "input",
+         "questions"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "answers": {
+           "additionalProperties": {
+            "properties": {
+             "choice": {
+              "type": "string"
+             },
+             "confidence": {
+              "type": "number"
+             },
+             "legend": {
+              "type": "object"
+             },
+             "noul": {
+              "type": "number"
+             },
+             "probabilities": {
+              "type": "object"
+             },
+             "score": {
+              "type": "number"
+             },
+             "type": {
+              "type": "string"
+             }
+            },
+            "type": "object"
+           },
+           "type": "object"
+          },
+          "model": {
+           "type": "string"
+          },
+          "object": {
+           "example": "decision",
+           "type": "string"
+          },
+          "provider": {
+           "type": "string"
+          },
+          "usage": {
+           "properties": {
+            "cost": {
+             "type": "number"
+            },
+            "input_tokens_by_modality": {
+             "items": {
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "prompt_tokens": {
+             "type": "integer"
+            },
+            "total_tokens": {
+             "type": "integer"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown decision model"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Score closed-set questions about one input (yes/no, choice, rubric score)"
+   }
+  },
+  "/v1/embeddings": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "dimensions": {
+          "type": "integer"
+         },
+         "encoding_format": {
+          "enum": [
+           "float",
+           "base64"
+          ],
+          "type": "string"
+         },
+         "input": {
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "items": {
+             "type": "string"
+            },
+            "type": "array"
+           }
+          ]
+         },
+         "model": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "model",
+         "input"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "items": {
+            "properties": {
+             "embedding": {
+              "items": {
+               "type": "number"
+              },
+              "type": "array"
+             },
+             "index": {
+              "type": "integer"
+             },
+             "object": {
+              "const": "embedding",
+              "type": "string"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          },
+          "model": {
+           "type": "string"
+          },
+          "object": {
+           "const": "list",
+           "type": "string"
+          },
+          "provider": {
+           "type": "string"
+          },
+          "usage": {
+           "properties": {
+            "cost": {
+             "type": "number"
+            },
+            "prompt_tokens": {
+             "type": "integer"
+            },
+            "total_tokens": {
+             "type": "integer"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown embedding model"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Embeddings (OpenAI-compatible)"
+   }
+  },
+  "/v1/generation": {
+   "get": {
+    "parameters": [
+     {
+      "description": "The request log id, the x-request-id response header, or the id in the response body",
+      "in": "query",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "app_id": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "cache_hit": {
+             "type": "boolean"
+            },
+            "created_at": {
+             "format": "date-time",
+             "type": "string"
+            },
+            "generation_time": {
+             "description": "ms; same as latency",
+             "type": "integer"
+            },
+            "id": {
+             "type": "string"
+            },
+            "latency": {
+             "description": "ms",
+             "type": "integer"
+            },
+            "model": {
+             "type": "string"
+            },
+            "native_tokens_cached": {
+             "type": "integer"
+            },
+            "native_tokens_completion": {
+             "type": "integer"
+            },
+            "native_tokens_prompt": {
+             "type": "integer"
+            },
+            "native_tokens_reasoning": {
+             "type": "integer"
+            },
+            "provider_name": {
+             "type": "string"
+            },
+            "status": {
+             "type": "integer"
+            },
+            "tokens_completion": {
+             "type": "integer"
+            },
+            "tokens_prompt": {
+             "type": "integer"
+            },
+            "total_cost": {
+             "type": "number"
+            },
+            "usage": {
+             "description": "Same as total_cost",
+             "type": "number"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing id"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing bearer token, invalid session, or unknown, disabled or expired API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "No generation with that id on this account"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "API key rate limited (see Retry-After)"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Cost and tokens of one request, after the fact (session JWT or API key)"
+   }
+  },
+  "/v1/images/edits": {
+   "post": {
+    "description": "One source image in, one edited image out. \"image\" is a data:image/...;base64 URL or an https URL (PNG, JPEG or WEBP, under 8 MB). Prompted edits: openai/gpt-image-1.5-direct, openai/gpt-image-2-direct (which also draw from a prompt on /v1/images/generations), black-forest-labs/flux.1-kontext-dev, wan-ai/wan2.7-image-edit, wan-ai/wan2.6-image-edit, bria/fibo_edit, prunaai/p-image-edit. Tools that need no prompt: bria/enhance, bria/remove_background, bria/erase, bria/erase_foreground, bria/expand, bria/gen_fill, bria/blur_background, bria/replace_background, clarityai/crystal, clarityai/flux, clarityai/creative (upscalers), black-forest-labs/flux-1-redux-dev (variations). \"mask\" (data URL) is optional for erase and gen_fill. Billed per image returned.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "image": {
+          "type": "string"
+         },
+         "mask": {
+          "type": "string"
+         },
+         "model": {
+          "type": "string"
+         },
+         "prompt": {
+          "type": "string"
+         },
+         "size": {
+          "description": "GPT Image only: 1024x1024, 1536x1024, 1024x1536 or auto",
+          "type": "string"
+         }
+        },
+        "required": [
+         "model",
+         "image"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "cost": {
+             "type": "number"
+            },
+            "created": {
+             "type": "integer"
+            },
+            "data": {
+             "items": {
+              "properties": {
+               "b64_json": {
+                "type": "string"
+               },
+               "url": {
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "model": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing, oversized or unreachable image, missing prompt, or not an edit model"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown image model"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Edit an image with a prompt"
+   }
+  },
+  "/v1/images/generations": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "model": {
+          "type": "string"
+         },
+         "n": {
+          "type": "integer"
+         },
+         "prompt": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "model",
+         "prompt"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "cost": {
+             "type": "number"
+            },
+            "created": {
+             "type": "integer"
+            },
+            "data": {
+             "items": {
+              "properties": {
+               "b64_json": {
+                "type": "string"
+               },
+               "url": {
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "model": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown image model"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Generate images"
+   }
+  },
+  "/v1/keys": {
+   "get": {
+    "description": "Revoked keys are not listed; their spend stays in the usage logs.",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "items": {
+            "allOf": [
+             {
+              "$ref": "#/components/schemas/ApiKey"
+             },
+             {
+              "properties": {
+               "last_model": {
+                "description": "Model of the most recent request through this key",
+                "type": [
+                 "string",
+                 "null"
+                ]
+               }
+              },
+              "type": "object"
+             }
+            ]
+           },
+           "type": "array"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid session"
+     }
+    },
+    "summary": "List your live API keys (dashboard session auth)"
+   },
+   "post": {
+    "description": "The secret is returned exactly once and never stored. rotated_from cannot be set here; only rotate sets it.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "allowed_models": {
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 200,
+          "type": [
+           "array",
+           "null"
+          ]
+         },
+         "blocked_models": {
+          "items": {
+           "maxLength": 200,
+           "type": "string"
+          },
+          "maxItems": 200,
+          "type": [
+           "array",
+           "null"
+          ]
+         },
+         "capture": {
+          "type": "boolean"
+         },
+         "capture_days": {
+          "default": 7,
+          "description": "Any other value is a 400",
+          "enum": [
+           1,
+           7,
+           30
+          ],
+          "type": "integer"
+         },
+         "expires_at": {
+          "description": "At least a minute in the future; null = never",
+          "format": "date-time",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "guard_pii": {
+          "type": "boolean"
+         },
+         "limit_reset": {
+          "enum": [
+           "daily",
+           "weekly",
+           "monthly",
+           null
+          ],
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "limit_usd": {
+          "minimum": 0,
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "monthly_cap_usd": {
+          "minimum": 0,
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "name": {
+          "type": "string"
+         },
+         "note": {
+          "description": "Trimmed; over 200 characters is a 400",
+          "maxLength": 200,
+          "type": "string"
+         },
+         "rpm": {
+          "description": "null = platform default",
+          "maximum": 60,
+          "minimum": 1,
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "allOf": [
+            {
+             "$ref": "#/components/schemas/ApiKey"
+            },
+            {
+             "properties": {
+              "secret": {
+               "type": "string"
+              }
+             },
+             "type": "object"
+            }
+           ]
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid key settings"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid session"
+     }
+    },
+    "summary": "Create an API key"
+   }
+  },
+  "/v1/keys/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/ApiKey"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid session"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Key not found"
+     }
+    },
+    "summary": "Revoke a key"
+   },
+   "patch": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "allowed_models": {
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 200,
+          "type": [
+           "array",
+           "null"
+          ]
+         },
+         "blocked_models": {
+          "items": {
+           "maxLength": 200,
+           "type": "string"
+          },
+          "maxItems": 200,
+          "type": [
+           "array",
+           "null"
+          ]
+         },
+         "capture": {
+          "type": "boolean"
+         },
+         "capture_days": {
+          "default": 7,
+          "description": "Any other value is a 400",
+          "enum": [
+           1,
+           7,
+           30
+          ],
+          "type": "integer"
+         },
+         "expires_at": {
+          "description": "At least a minute in the future; null = never",
+          "format": "date-time",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "guard_pii": {
+          "type": "boolean"
+         },
+         "limit_reset": {
+          "enum": [
+           "daily",
+           "weekly",
+           "monthly",
+           null
+          ],
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "limit_usd": {
+          "minimum": 0,
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "monthly_cap_usd": {
+          "minimum": 0,
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "name": {
+          "type": "string"
+         },
+         "note": {
+          "description": "Trimmed; over 200 characters is a 400",
+          "maxLength": 200,
+          "type": "string"
+         },
+         "rpm": {
+          "description": "null = platform default",
+          "maximum": 60,
+          "minimum": 1,
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/ApiKey"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid key settings"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid session"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Key not found"
+     }
+    },
+    "summary": "Edit a key (name, note, limits, allowlist, capture, PII guard)"
+   }
+  },
+  "/v1/keys/{id}/rotate": {
+   "post": {
+    "description": "Mints a successor with the same settings (its rotated_from names the old key) and returns its secret exactly once. Nothing is revoked: the old key keeps working for 24 hours, then expires on its own. No request body.",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "allOf": [
+            {
+             "$ref": "#/components/schemas/ApiKey"
+            },
+            {
+             "properties": {
+              "retiring": {
+               "properties": {
+                "expires_at": {
+                 "format": "date-time",
+                 "type": "string"
+                },
+                "id": {
+                 "type": "string"
+                }
+               },
+               "type": "object"
+              },
+              "secret": {
+               "type": "string"
+              }
+             },
+             "type": "object"
+            }
+           ]
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "The old key's settings no longer validate"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid session"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Read-only session"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Key not found"
+     }
+    },
+    "summary": "Rotate a key (dashboard session auth)"
+   }
+  },
+  "/v1/media/models": {
+   "get": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "data": {
+             "items": {
+              "properties": {
+               "id": {
+                "type": "string"
+               },
+               "kind": {
+                "enum": [
+                 "image",
+                 "video",
+                 "tts",
+                 "stt",
+                 "translate"
+                ],
+                "type": "string"
+               },
+               "provider": {
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     }
+    },
+    "security": [],
+    "summary": "List media models (image, video, speech, transcription, translate)"
+   }
+  },
+  "/v1/messages": {
+   "post": {
+    "description": "Anthropic-shape request in, Anthropic-shape response out (streaming included), served through the same routing and billing pipeline as /v1/chat/completions. max_tokens is required.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "max_tokens": {
+          "type": "integer"
+         },
+         "messages": {
+          "items": {
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "metadata": {
+          "type": "object"
+         },
+         "model": {
+          "type": "string"
+         },
+         "stop_sequences": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "stream": {
+          "type": "boolean"
+         },
+         "system": {},
+         "temperature": {
+          "type": "number"
+         },
+         "thinking": {
+          "type": "object"
+         },
+         "tool_choice": {
+          "type": "object"
+         },
+         "tools": {
+          "items": {
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "top_p": {
+          "type": "number"
+         }
+        },
+        "required": [
+         "model",
+         "messages",
+         "max_tokens"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "An Anthropic-shape message object, or an SSE stream when stream:true. When the output limit was lowered to fit the credit balance, the message object carries max_tokens_capped: { requested: integer|null, applied: integer, reason: 'balance'|'key_limit'|'budget'|'workspace_budget' }; in a stream it rides on the message_delta event only when the serving upstream is Anthropic itself, so read the header there.",
+      "headers": {
+       "X-RR-Max-Tokens-Capped": {
+        "description": "Present only when the output limit was capped to fit the balance: the max_tokens actually applied",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Limit": {
+        "description": "Requests allowed per minute for this key",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Remaining": {
+        "description": "Requests left in the current minute window",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Reset": {
+        "description": "Unix time (seconds) when the window resets",
+        "schema": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid request (Anthropic error envelope for validation errors on this endpoint)"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Anthropic Messages API (compatible)"
+   }
+  },
+  "/v1/models": {
+   "get": {
+    "description": "Busiest models first. With an API key whose account filters the catalogue for keys, only what that key can call.",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "items": {
+            "properties": {
+             "available": {
+              "type": "boolean"
+             },
+             "capabilities": {
+              "type": "object"
+             },
+             "context_length": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "id": {
+              "type": "string"
+             },
+             "input_modalities": {
+              "items": {
+               "type": "string"
+              },
+              "type": "array"
+             },
+             "max_output_tokens": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "object": {
+              "const": "model",
+              "type": "string"
+             },
+             "output_modalities": {
+              "items": {
+               "type": "string"
+              },
+              "type": "array"
+             },
+             "owned_by": {
+              "type": "string"
+             },
+             "pricing": {
+              "properties": {
+               "completion": {
+                "description": "USD per output token, as a decimal string (OpenRouter shape)",
+                "examples": [
+                 "0.0000006"
+                ],
+                "type": "string"
+               },
+               "input_per_m": {
+                "description": "USD per million input tokens",
+                "type": "number"
+               },
+               "output_per_m": {
+                "description": "USD per million output tokens",
+                "type": "number"
+               },
+               "prompt": {
+                "description": "USD per input token, as a decimal string (OpenRouter shape)",
+                "examples": [
+                 "0.00000015"
+                ],
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "provider": {
+              "type": "string"
+             },
+             "variants": {
+              "items": {
+               "type": "string"
+              },
+              "type": "array"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          },
+          "object": {
+           "const": "list",
+           "type": "string"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     }
+    },
+    "security": [],
+    "summary": "List chat models (OpenAI-compatible)"
+   }
+  },
+  "/v1/models/{author}/{model}/endpoints": {
+   "get": {
+    "description": "Provider-prefixed ids use the three-segment form /v1/models/{author}/{sub}/{model}/endpoints.",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "author",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "model",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelEndpoints"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown model"
+     }
+    },
+    "security": [],
+    "summary": "Every provider that serves a model here, with per-provider pricing and health"
+   }
+  },
+  "/v1/models/{author}/{slug}/uptime": {
+   "get": {
+    "description": "72 UTC hour buckets per provider, oldest first, ending at the current hour. availability is ok / (ok + 5xx) for that hour (4xx count as neither); null means no traffic that hour. Provider-prefixed ids use the three-segment form /v1/models/{author}/{sub}/{slug}/uptime.",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "author",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelUptime"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown model"
+     }
+    },
+    "security": [],
+    "summary": "Hourly availability per provider for a model, last 72 hours"
+   }
+  },
+  "/v1/models/{author}/{sub}/{model}/endpoints": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "author",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sub",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "model",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelEndpoints"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown model"
+     }
+    },
+    "security": [],
+    "summary": "Same as /v1/models/{author}/{model}/endpoints, for three-segment model ids"
+   }
+  },
+  "/v1/models/{author}/{sub}/{slug}/uptime": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "author",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "sub",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelUptime"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown model"
+     }
+    },
+    "security": [],
+    "summary": "Same as /v1/models/{author}/{slug}/uptime, for three-segment model ids"
+   }
+  },
+  "/v1/parameters/{author}/{model}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "author",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "model",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "kind": {
+             "description": "chat, embedding, image, tts, ...",
+             "type": "string"
+            },
+            "model": {
+             "type": "string"
+            },
+            "provider": {
+             "type": "string"
+            },
+            "supported_parameters": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown model"
+     }
+    },
+    "security": [],
+    "summary": "Request fields the gateway honours for a model"
+   }
+  },
+  "/v1/provisioning/keys": {
+   "get": {
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "items": {
+            "$ref": "#/components/schemas/ApiKey"
+           },
+           "type": "array"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing management key, a runtime key was sent, or unknown/revoked management key"
+     }
+    },
+    "security": [
+     {
+      "managementKey": []
+     }
+    ],
+    "summary": "List runtime API keys (management key auth)"
+   },
+   "post": {
+    "description": "The secret is returned exactly once and never stored.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "allowed_models": {
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 200,
+          "type": [
+           "array",
+           "null"
+          ]
+         },
+         "blocked_models": {
+          "items": {
+           "maxLength": 200,
+           "type": "string"
+          },
+          "maxItems": 200,
+          "type": [
+           "array",
+           "null"
+          ]
+         },
+         "capture": {
+          "type": "boolean"
+         },
+         "capture_days": {
+          "default": 7,
+          "description": "Any other value is a 400",
+          "enum": [
+           1,
+           7,
+           30
+          ],
+          "type": "integer"
+         },
+         "expires_at": {
+          "description": "At least a minute in the future; null = never",
+          "format": "date-time",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "guard_pii": {
+          "type": "boolean"
+         },
+         "limit_reset": {
+          "enum": [
+           "daily",
+           "weekly",
+           "monthly",
+           null
+          ],
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "limit_usd": {
+          "minimum": 0,
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "monthly_cap_usd": {
+          "minimum": 0,
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "name": {
+          "type": "string"
+         },
+         "note": {
+          "description": "Trimmed; over 200 characters is a 400",
+          "maxLength": 200,
+          "type": "string"
+         },
+         "rpm": {
+          "description": "null = platform default",
+          "maximum": 60,
+          "minimum": 1,
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "allOf": [
+            {
+             "$ref": "#/components/schemas/ApiKey"
+            },
+            {
+             "properties": {
+              "secret": {
+               "type": "string"
+              }
+             },
+             "type": "object"
+            }
+           ]
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid key settings"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing management key, a runtime key was sent, or unknown/revoked management key"
+     }
+    },
+    "security": [
+     {
+      "managementKey": []
+     }
+    ],
+    "summary": "Create a runtime API key (management key auth)"
+   }
+  },
+  "/v1/provisioning/keys/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "id": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing management key, a runtime key was sent, or unknown/revoked management key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Key not found (or already revoked)"
+     }
+    },
+    "security": [
+     {
+      "managementKey": []
+     }
+    ],
+    "summary": "Revoke a runtime API key (management key auth)"
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/ApiKey"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing management key, a runtime key was sent, or unknown/revoked management key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Key not found (or revoked)"
+     }
+    },
+    "security": [
+     {
+      "managementKey": []
+     }
+    ],
+    "summary": "Fetch one runtime API key (management key auth)"
+   },
+   "patch": {
+    "description": "Same fields as PATCH /v1/keys/{id}, plus disabled. A disabled key answers 401 key_disabled until re-enabled here.",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "allowed_models": {
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 200,
+          "type": [
+           "array",
+           "null"
+          ]
+         },
+         "blocked_models": {
+          "items": {
+           "maxLength": 200,
+           "type": "string"
+          },
+          "maxItems": 200,
+          "type": [
+           "array",
+           "null"
+          ]
+         },
+         "capture": {
+          "type": "boolean"
+         },
+         "capture_days": {
+          "default": 7,
+          "description": "Any other value is a 400",
+          "enum": [
+           1,
+           7,
+           30
+          ],
+          "type": "integer"
+         },
+         "disabled": {
+          "type": "boolean"
+         },
+         "expires_at": {
+          "description": "At least a minute in the future; null = never",
+          "format": "date-time",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "guard_pii": {
+          "type": "boolean"
+         },
+         "limit_reset": {
+          "enum": [
+           "daily",
+           "weekly",
+           "monthly",
+           null
+          ],
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "limit_usd": {
+          "minimum": 0,
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "monthly_cap_usd": {
+          "minimum": 0,
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "name": {
+          "type": "string"
+         },
+         "note": {
+          "description": "Trimmed; over 200 characters is a 400",
+          "maxLength": 200,
+          "type": "string"
+         },
+         "rpm": {
+          "description": "null = platform default",
+          "maximum": 60,
+          "minimum": 1,
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "$ref": "#/components/schemas/ApiKey"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid key settings, or nothing to update"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing management key, a runtime key was sent, or unknown/revoked management key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Key not found (or revoked)"
+     }
+    },
+    "security": [
+     {
+      "managementKey": []
+     }
+    ],
+    "summary": "Edit a runtime API key, including disabling it (management key auth)"
+   }
+  },
+  "/v1/rerank": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "documents": {
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 1000,
+          "type": "array"
+         },
+         "model": {
+          "type": "string"
+         },
+         "query": {
+          "type": "string"
+         },
+         "return_documents": {
+          "type": "boolean"
+         },
+         "top_n": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "model",
+         "query",
+         "documents"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "model": {
+           "type": "string"
+          },
+          "provider": {
+           "type": "string"
+          },
+          "results": {
+           "items": {
+            "properties": {
+             "document": {
+              "type": "string"
+             },
+             "index": {
+              "type": "integer"
+             },
+             "relevance_score": {
+              "type": "number"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          },
+          "usage": {
+           "properties": {
+            "cost": {
+             "type": "number"
+            },
+            "prompt_tokens": {
+             "type": "integer"
+            },
+            "total_tokens": {
+             "type": "integer"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown rerank model"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Rerank documents against a query"
+   }
+  },
+  "/v1/responses": {
+   "post": {
+    "description": "Responses-shape request in, Responses-shape response out. STATELESS: nothing is stored, so store:true and previous_response_id are rejected; resend prior output items in input to continue a conversation.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "input": {
+          "description": "A string, or an array of input items (message / function_call / function_call_output)",
+          "oneOf": [
+           {
+            "type": "string"
+           },
+           {
+            "items": {
+             "type": "object"
+            },
+            "type": "array"
+           }
+          ]
+         },
+         "instructions": {
+          "type": "string"
+         },
+         "max_output_tokens": {
+          "type": "integer"
+         },
+         "model": {
+          "type": "string"
+         },
+         "reasoning": {
+          "type": "object"
+         },
+         "stream": {
+          "type": "boolean"
+         },
+         "temperature": {
+          "type": "number"
+         },
+         "text": {
+          "description": "{ format: { type: json_schema | json_object, ... } }",
+          "type": "object"
+         },
+         "tool_choice": {},
+         "tools": {
+          "items": {
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "top_p": {
+          "type": "number"
+         },
+         "user": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "model",
+         "input"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "A Responses-shape response object, or an SSE stream when stream:true. When the output limit was lowered to fit the credit balance, the response object carries max_tokens_capped: { requested: integer|null, applied: integer, reason: 'balance'|'key_limit'|'budget'|'workspace_budget' }; the streamed response.completed event does not, so read the header there.",
+      "headers": {
+       "X-RR-Max-Tokens-Capped": {
+        "description": "Present only when the output limit was capped to fit the balance: the max_tokens actually applied",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Limit": {
+        "description": "Requests allowed per minute for this key",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Remaining": {
+        "description": "Requests left in the current minute window",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Reset": {
+        "description": "Unix time (seconds) when the window resets",
+        "schema": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Invalid request, or a stateful parameter (store, previous_response_id)"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "OpenAI Responses API (compatible, stateless)"
+   }
+  },
+  "/v1/responses/{id}": {
+   "get": {
+    "description": "Present for SDK compatibility. Nothing is stored, so every id answers 404 not_found, with or without auth.",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Responses are never stored"
+     }
+    },
+    "security": [],
+    "summary": "Retrieve a response (always 404: this Responses API is stateless)"
+   }
+  },
+  "/v1/tokenize": {
+   "post": {
+    "description": "Free and unauthenticated (rate limited per IP, 30/min). Exact counts via tiktoken for OpenAI-family models; other families get a character-based estimate with exact:false.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "messages": {
+          "description": "Alternative to text; counted with chat message overhead",
+          "items": {
+           "$ref": "#/components/schemas/ChatMessage"
+          },
+          "type": "array"
+         },
+         "model": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "model"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "encoding": {
+             "description": "cl100k_base / o200k_base, or null for an estimate",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "exact": {
+             "type": "boolean"
+            },
+            "tokens": {
+             "type": "integer"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing model, or neither text nor messages"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Rate limited (see Retry-After)"
+     }
+    },
+    "security": [],
+    "summary": "Count tokens for a model"
+   }
+  },
+  "/v1/translate": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "input": {
+          "type": "string"
+         },
+         "source_language_code": {
+          "default": "auto",
+          "type": "string"
+         },
+         "target_language_code": {
+          "description": "e.g. hi-IN",
+          "type": "string"
+         }
+        },
+        "required": [
+         "input",
+         "target_language_code"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "cost": {
+             "type": "number"
+            },
+            "model": {
+             "const": "sarvam/mayura",
+             "type": "string"
+            },
+            "source_language_code": {
+             "description": "As detected when the source was auto",
+             "type": "string"
+            },
+            "translated_text": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing input or target_language_code"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "402": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Out of credits, or the key hit its spend limit"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "sarvam/mayura not allowed or blocked for this key, or account budget exceeded"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Rate limited (see Retry-After)"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Translate provider failed"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Translation is temporarily unavailable"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Translate text (always served and billed as sarvam/mayura)"
+   }
+  },
+  "/v1/usage/export": {
+   "get": {
+    "description": "One row per IST day + key + model + provider + status, columns date,key_id,model,provider,status,requests,tokens_in,tokens_out,tokens_cached,cost_usd. from and to are inclusive IST days, at most 92 days apart.",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "from",
+      "required": true,
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "to",
+      "required": true,
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Narrow to one of your keys",
+      "in": "query",
+      "name": "key_id",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "model",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "schema": {
+       "enum": [
+        "ok",
+        "err"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "description": "Substring match on model or provider",
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/csv": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "CSV attachment (rapidrouter-usage-<from>-<to>.csv)"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Bad or missing dates, from after to, or a range over 92 days"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing bearer token, invalid session, or unknown, disabled or expired API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "key_id is not a key on this account"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "API key rate limited (see Retry-After)"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Usage CSV for accounting (session JWT or API key)"
+   }
+  },
+  "/v1/usage/logs": {
+   "get": {
+    "description": "Newest first. Every filter given applies (they AND together), including hours with from/to.",
+    "parameters": [
+     {
+      "description": "Last N hours; out of range is ignored",
+      "in": "query",
+      "name": "hours",
+      "schema": {
+       "maximum": 720,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Inclusive IST day",
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Inclusive IST day",
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "description": "ok = 2xx, err = everything else; other values are ignored",
+      "in": "query",
+      "name": "status",
+      "schema": {
+       "enum": [
+        "ok",
+        "err",
+        "4xx",
+        "5xx"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "description": "Exact model id",
+      "in": "query",
+      "name": "model",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "Exact key id",
+      "in": "query",
+      "name": "key_id",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "Case-insensitive substring of the app title or app URL",
+      "in": "query",
+      "name": "app",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "Exact preset name",
+      "in": "query",
+      "name": "preset",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "Case-insensitive substring of model, provider, app title or request id",
+      "in": "query",
+      "name": "q",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "Out-of-range values are clamped",
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "rows": {
+             "items": {
+              "properties": {
+               "app_title": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "app_url": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "cache_hit": {
+                "type": "boolean"
+               },
+               "cost_usd": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "created_at": {
+                "format": "date-time",
+                "type": "string"
+               },
+               "error_message": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "id": {
+                "type": "string"
+               },
+               "key_id": {
+                "type": "string"
+               },
+               "latency_ms": {
+                "type": "integer"
+               },
+               "model": {
+                "type": "string"
+               },
+               "preset": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "provider": {
+                "type": "string"
+               },
+               "sdk": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "status": {
+                "type": "integer"
+               },
+               "tokens_cached": {
+                "type": "integer"
+               },
+               "tokens_in": {
+                "type": "integer"
+               },
+               "tokens_out": {
+                "type": "integer"
+               },
+               "tokens_reasoning": {
+                "type": "integer"
+               },
+               "user_tag": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "total": {
+             "description": "Count for the current filter, not the page",
+             "type": "integer"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing bearer token, invalid session, or unknown, disabled or expired API key"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "API key rate limited (see Retry-After)"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Request log explorer with filters (session JWT or API key)"
+   }
+  },
+  "/v1/usage/logs/{id}": {
+   "get": {
+    "parameters": [
+     {
+      "description": "The request log id (gen_...)",
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "description": "The list row fields plus key_name",
+           "properties": {
+            "cost_usd": {
+             "description": "Decimal string",
+             "type": "string"
+            },
+            "created_at": {
+             "format": "date-time",
+             "type": "string"
+            },
+            "error_message": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "id": {
+             "type": "string"
+            },
+            "key_id": {
+             "type": "string"
+            },
+            "key_name": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "latency_ms": {
+             "type": "integer"
+            },
+            "model": {
+             "type": "string"
+            },
+            "provider": {
+             "type": "string"
+            },
+            "status": {
+             "type": "integer"
+            },
+            "tokens_in": {
+             "type": "integer"
+            },
+            "tokens_out": {
+             "type": "integer"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing bearer token, invalid session, or unknown, disabled or expired API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "No request with that id on this account"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "API key rate limited (see Retry-After)"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "One request log row in full (session JWT or API key)"
+   }
+  },
+  "/v1/usage/summary": {
+   "get": {
+    "description": "The window is ?days=7|30 (default 30), or ?from=&to= as inclusive IST days (at most 366), which wins when both are valid and from <= to; otherwise the range is ignored and days applies. The prev_* totals cover the same span immediately before. With an API key every figure is that key's own, and the answer is rupees only: every *_usd field and inr_rate are left out. A dashboard session gets both currencies.",
+    "parameters": [
+     {
+      "description": "Anything other than 7 means 30",
+      "in": "query",
+      "name": "days",
+      "schema": {
+       "default": 30,
+       "enum": [
+        7,
+        30
+       ],
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "from",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "to",
+      "schema": {
+       "format": "date",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Narrow every aggregate to one of your keys",
+      "in": "query",
+      "name": "key_id",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "by_key": {
+             "description": "Top 20 keys by cost",
+             "items": {
+              "properties": {
+               "cost_inr": {
+                "description": "cost_usd at inr_rate",
+                "type": [
+                 "number",
+                 "null"
+                ]
+               },
+               "cost_usd": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "errors": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "key_id": {
+                "type": "string"
+               },
+               "key_name": {
+                "type": [
+                 "string",
+                 "null"
+                ]
+               },
+               "last_at": {
+                "format": "date-time",
+                "type": "string"
+               },
+               "requests": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "tokens": {
+                "description": "Decimal string",
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "maxItems": 20,
+             "type": "array"
+            },
+            "by_model": {
+             "description": "Top 20 by cost",
+             "items": {
+              "properties": {
+               "cost_inr": {
+                "description": "cost_usd at inr_rate",
+                "type": [
+                 "number",
+                 "null"
+                ]
+               },
+               "cost_usd": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "errors": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "model": {
+                "type": "string"
+               },
+               "requests": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "tokens": {
+                "description": "Decimal string",
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "maxItems": 20,
+             "type": "array"
+            },
+            "daily": {
+             "items": {
+              "properties": {
+               "day": {
+                "description": "IST day",
+                "format": "date",
+                "type": "string"
+               },
+               "errors": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "requests": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "spend_inr": {
+                "description": "spend_usd at inr_rate",
+                "type": [
+                 "number",
+                 "null"
+                ]
+               },
+               "spend_usd": {
+                "description": "Decimal string",
+                "type": "string"
+               },
+               "tokens": {
+                "description": "Decimal string",
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "days": {
+             "description": "Length of the window in days",
+             "type": "integer"
+            },
+            "from": {
+             "description": "The from query value as sent (echoed even when it was not applied)",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "inr_rate": {
+             "description": "Today's USD to INR rate, the one every *_inr figure here uses (as the dashboard's usage page does). Null when unavailable, and then every *_inr field is null",
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "month": {
+             "description": "IST calendar month to date, independent of the window",
+             "properties": {
+              "day": {
+               "type": "integer"
+              },
+              "days_in_month": {
+               "type": "integer"
+              },
+              "projected_inr": {
+               "description": "projected_usd at inr_rate",
+               "type": [
+                "number",
+                "null"
+               ]
+              },
+              "projected_usd": {
+               "description": "Straight-line projection to month end",
+               "type": "number"
+              },
+              "requests": {
+               "type": "number"
+              },
+              "spend_inr": {
+               "description": "spend_usd at inr_rate",
+               "type": [
+                "number",
+                "null"
+               ]
+              },
+              "spend_usd": {
+               "type": "number"
+              }
+             },
+             "type": "object"
+            },
+            "sdk": {
+             "description": "Client of the most recent request",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "to": {
+             "description": "The to query value as sent (echoed even when it was not applied)",
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "totals": {
+             "properties": {
+              "errors": {
+               "description": "Decimal string",
+               "type": "string"
+              },
+              "p50_ms": {
+               "description": "Median latency of successful requests",
+               "type": [
+                "number",
+                "null"
+               ]
+              },
+              "prev_errors": {
+               "description": "Decimal string",
+               "type": "string"
+              },
+              "prev_p50_ms": {
+               "type": [
+                "number",
+                "null"
+               ]
+              },
+              "prev_requests": {
+               "description": "Decimal string",
+               "type": "string"
+              },
+              "prev_spend_inr": {
+               "description": "prev_spend_usd in rupees at inr_rate",
+               "type": [
+                "number",
+                "null"
+               ]
+              },
+              "prev_spend_usd": {
+               "description": "Decimal string",
+               "type": "string"
+              },
+              "prev_tokens": {
+               "description": "Decimal string",
+               "type": "string"
+              },
+              "requests": {
+               "description": "Decimal string",
+               "type": "string"
+              },
+              "spend_inr": {
+               "description": "spend_usd in rupees at inr_rate, rounded to paise",
+               "type": [
+                "number",
+                "null"
+               ]
+              },
+              "spend_usd": {
+               "description": "Decimal string",
+               "type": "string"
+              },
+              "tokens": {
+               "description": "Decimal string",
+               "type": "string"
+              }
+             },
+             "type": "object"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "from/to span more than a year"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing bearer token, invalid session, or unknown, disabled or expired API key"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "key_id is not a key on this account"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "API key rate limited (see Retry-After)"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Usage totals with the previous-window comparison, daily series and breakdowns (session JWT or API key)"
+   }
+  },
+  "/v1/videos/generations": {
+   "post": {
+    "description": "Billed flat, upfront, once the render starts. Most models are asynchronous: poll POST /v1/videos/generations/status with the returned id. Models that only run synchronously come back already done, with a 'vsync_' id and the video URL in the same response; that id stays pollable for an hour.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "model": {
+          "type": "string"
+         },
+         "prompt": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "model",
+         "prompt"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "cost": {
+             "type": "number"
+            },
+            "id": {
+             "description": "Operation id to poll (may contain slashes)",
+             "type": "string"
+            },
+            "model": {
+             "type": "string"
+            },
+            "poll": {
+             "const": "/v1/videos/generations/status",
+             "type": "string"
+            },
+            "status": {
+             "enum": [
+              "processing",
+              "done"
+             ],
+             "type": "string"
+            },
+            "video": {
+             "description": "Video URL; present only when status is 'done'",
+             "type": "string"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing prompt"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "402": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Out of credits, or the key hit its spend limit"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Model not allowed or blocked for this key, or account budget exceeded"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown video model"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Rate limited (see Retry-After)"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Video provider failed to start"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "The video model is temporarily unavailable"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Start a video generation"
+   }
+  },
+  "/v1/videos/generations/status": {
+   "post": {
+    "description": "The id goes in the body, not the path, because some provider operation ids contain slashes. Polling is not billed.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "id": {
+          "description": "The id from POST /v1/videos/generations",
+          "type": "string"
+         }
+        },
+        "required": [
+         "id"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "format": {
+             "const": "mp4",
+             "description": "Accompanies video_b64",
+             "type": "string"
+            },
+            "id": {
+             "type": "string"
+            },
+            "message": {
+             "description": "Accompanies expired",
+             "type": "string"
+            },
+            "progress": {
+             "description": "While processing, where the provider reports it",
+             "type": [
+              "number",
+              "null"
+             ]
+            },
+            "status": {
+             "description": "expired: a 'vsync_' id no longer held (older than an hour, or not yours); the video was in the create response",
+             "enum": [
+              "processing",
+              "done",
+              "failed",
+              "expired"
+             ],
+             "type": "string"
+            },
+            "video": {
+             "description": "When done: a URL string, a provider video object, or null",
+             "type": [
+              "string",
+              "object",
+              "null"
+             ]
+            },
+            "video_b64": {
+             "description": "When done, for OpenAI (Sora) jobs instead of video",
+             "type": "string"
+            }
+           },
+           "required": [
+            "id",
+            "status"
+           ],
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing id"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Could not read the video job"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "The video model is temporarily unavailable"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Poll a video generation"
+   }
+  },
+  "/v1/voice/chat": {
+   "post": {
+    "description": "One call runs speech-to-text, a chat completion and text-to-speech, each billed as its own ledger line. Non-stream only (stream:true is a 400). Audio is at most 15 MB, sent as base64 audio_b64 in JSON or as a \"file\" part in multipart/form-data (other fields as form fields). model defaults to google/gemini-flash-latest; omitted stt_model / tts_model pick the cheapest configured model, and an unnamed STT falls back to the next one if it fails. A failed stage answers with error.billed_stages ([], [\"stt\"] or [\"stt\",\"chat\"]) naming the stages already charged.",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "properties": {
+         "audio_b64": {
+          "description": "Base64 audio, at most 15 MB decoded",
+          "type": "string"
+         },
+         "language": {
+          "type": "string"
+         },
+         "max_tokens": {
+          "minimum": 1,
+          "type": "integer"
+         },
+         "mime_type": {
+          "default": "audio/wav",
+          "type": "string"
+         },
+         "model": {
+          "description": "Chat model",
+          "type": "string"
+         },
+         "response_format": {
+          "description": "Honoured by OpenAI, Together and DeepInfra speech models; others return their native format",
+          "enum": [
+           "mp3",
+           "wav",
+           "opus",
+           "aac",
+           "flac",
+           "pcm"
+          ],
+          "type": "string"
+         },
+         "stt_model": {
+          "type": "string"
+         },
+         "system": {
+          "description": "System prompt for the chat stage",
+          "type": "string"
+         },
+         "tts_model": {
+          "type": "string"
+         },
+         "voice": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "audio_b64"
+        ],
+        "type": "object"
+       }
+      },
+      "multipart/form-data": {
+       "schema": {
+        "properties": {
+         "file": {
+          "description": "The audio; its part Content-Type is used as the mime type",
+          "format": "binary",
+          "type": "string"
+         },
+         "language": {
+          "type": "string"
+         },
+         "max_tokens": {
+          "minimum": 1,
+          "type": "integer"
+         },
+         "model": {
+          "type": "string"
+         },
+         "response_format": {
+          "enum": [
+           "mp3",
+           "wav",
+           "opus",
+           "aac",
+           "flac",
+           "pcm"
+          ],
+          "type": "string"
+         },
+         "stt_model": {
+          "type": "string"
+         },
+         "system": {
+          "type": "string"
+         },
+         "tts_model": {
+          "type": "string"
+         },
+         "voice": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "file"
+        ],
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "data": {
+           "properties": {
+            "audio_b64": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "audio_mime": {
+             "description": "e.g. audio/mpeg, audio/wav",
+             "type": "string"
+            },
+            "models": {
+             "properties": {
+              "chat": {
+               "type": "string"
+              },
+              "stt": {
+               "type": "string"
+              },
+              "tts": {
+               "type": "string"
+              }
+             },
+             "type": "object"
+            },
+            "reply_text": {
+             "type": "string"
+            },
+            "transcript": {
+             "type": "string"
+            },
+            "usage": {
+             "properties": {
+              "chat_cost_usd": {
+               "type": "number"
+              },
+              "cost_usd_total": {
+               "type": "number"
+              },
+              "stt_cost_usd": {
+               "type": "number"
+              },
+              "tts_cost_usd": {
+               "type": "number"
+              }
+             },
+             "type": "object"
+            }
+           },
+           "type": "object"
+          },
+          "ok": {
+           "const": true,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "ok",
+          "data"
+         ],
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success",
+      "headers": {
+       "X-RateLimit-Limit": {
+        "description": "Requests allowed per minute for this key",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Remaining": {
+        "description": "Requests left in the current minute window",
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Reset": {
+        "description": "Unix time (seconds) when the window resets",
+        "schema": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing audio, empty audio, or stream:true"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Missing or invalid API key"
+     },
+     "402": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Out of credits, or the key hit its spend limit"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "STT/TTS model not allowed for this key, or account budget exceeded"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Unknown stt_model or tts_model"
+     },
+     "413": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Audio over 15 MB (audio_too_large)"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "No speech detected (voice_empty_transcript); only STT was billed"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Rate limited, or too many requests in flight"
+     },
+     "502": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "A stage failed (voice_stt_failed / voice_chat_failed / voice_tts_failed). A failed chat stage passes through its own 4xx status instead."
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "Speech is temporarily unavailable"
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     },
+     {
+      "apiKeyHeader": []
+     }
+    ],
+    "summary": "Voice chat: audio in, transcript + reply text + spoken reply out"
+   }
+  }
+ },
+ "security": [
+  {
+   "bearerAuth": []
+  }
+ ],
+ "servers": [
+  {
+   "url": "https://rapidrouter.ai/api"
+  }
+ ]
+}

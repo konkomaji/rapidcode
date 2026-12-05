@@ -11,7 +11,7 @@
 | `model catalog unavailable` | offline or the catalog endpoint failed, and no cache yet | check the network; `/models --refresh`; you can still `/model vendor/name` by exact id |
 | `<id> is not in the catalog` | typo or a retired model | `/model` to pick another |
 | Node errors about syntax or `node:` imports | Node older than 22 | upgrade Node |
-| `npm warn install-scripts rapidcode@0.0.0 (prepare: tsc)` during install | newer npm lists packages that run build scripts | informational; the install still builds. If `rapidcode` then reports a missing `dist/index.js`, run `npm install-scripts approve rapidcode` and install again, or use a clone |
+| `'tsc' is not recognized` or a missing `dist/index.js` after `npm install -g github:konkomaji/rapidcode` | npm 11 does not build packages installed from GitHub | install from npm instead (`npm install -g @konkomaji/rapidcode@next`): the npm package is already built and runs no install scripts |
 
 ## During a session
 

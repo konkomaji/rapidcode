@@ -13,7 +13,7 @@ Run this before every release candidate. Run it on Windows, macOS and Linux, in 
 
 | # | Do | Expect |
 | --- | --- | --- |
-| 1.1 | Install the release candidate from npm (`npm i -g rapidcode@next`) or the tarball | `rapidcode --version` prints the version; `rcode --version` the same |
+| 1.1 | Install the release candidate from npm (`npm i -g @konkomaji/rapidcode@next`) or the tarball | `rapidcode --version` prints the version; `rcode --version` the same |
 | 1.2 | `man rapidcode` (macOS, Linux) | Man page renders, no raw roff |
 | 1.3 | Unset `RAPIDROUTER_API_KEY`, run `rapidcode` | First-run prompt asks for the key; input is not echoed; saying yes writes `~/.rapidcode/config.json` with mode 0600 (`ls -l`; on Windows skip the mode) |
 | 1.4 | `echo hi \| rapidcode -p` with no key at all | Exit 2, message says how to set the key; no prompt |
