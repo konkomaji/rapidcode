@@ -30,7 +30,7 @@ The `release` workflow:
 3. builds and packs the tarball;
 4. writes a CycloneDX SBOM (`npm sbom`) and `SHA256SUMS`;
 5. attests the tarball and SBOM (GitHub build provenance);
-6. publishes that exact tarball to npm with provenance (tags with a `-`, such as `v1.0.0-rc.1`, go to the `next` dist-tag);
+6. installs npm 11.6.2 (trusted publishing needs 11.5.1 or newer) and publishes that exact tarball to npm with provenance, authenticated by OIDC (tags with a `-`, such as `v1.0.0-rc.1`, go to the `next` dist-tag);
 7. creates the GitHub release (marked pre-release for `-` tags) with the tarball, SBOM and checksums attached.
 
 Every action in the workflows is pinned to a full commit SHA; Dependabot proposes updates.
@@ -85,8 +85,7 @@ Tags like `v0.5.0-rc.1` publish under the `next` dist-tag. Release candidates ru
 ## Credentials
 
 - The package is published as `@konkomaji/rapidcode` (the unscoped name `rapidcode` belongs to another project); the command is still `rapidcode`
-- `NPM_TOKEN` is a granular npm token with publish rights on `@konkomaji/rapidcode` only, stored as a repository secret
+- Publishing uses npm trusted publishing (OIDC): npm trusts `release.yml` in `konkomaji/rapidcode`, running in the GitHub environment `npm`, which accepts only `v*.*.*` tags. There is no npm token in the repository. The package requires two-factor authentication for every other way of publishing
 
-- The npm token lives only in the repository's encrypted secrets, scoped to publishing this package
-- Rotate it after any maintainer change
+- Review the trusted publisher on npmjs.com (package Settings) after any maintainer change
 - Releases are signed with the releasing maintainer's key; the approver verifies the tag

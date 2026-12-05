@@ -5,6 +5,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Changed
+- Releases publish to npm through trusted publishing (OIDC) from the `npm` GitHub environment; no npm token is stored
 - Contact address for questions, conduct and security reports: hello@konkomaji.com (SECURITY, CODE_OF_CONDUCT, CONTRIBUTING, README, man page, package.json)
 
 ## [1.0.0-rc.1] - 2026-12-05

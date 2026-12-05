@@ -12,16 +12,18 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # npm trusted publishing (OIDC) is bound to this workflow file and this environment;
+    # the environment only accepts v*.*.* tags. No npm token is stored anywhere.
+    environment: npm
     permissions:
       contents: write # GitHub release
-      id-token: write # npm provenance and build attestation
+      id-token: write # npm trusted publishing (OIDC), provenance and build attestation
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
 
       - name: Tag matches package.json and src/version.ts
         run: |
@@ -54,15 +56,18 @@ jobs:
             konkomaji-rapidcode-*.tgz
             rapidcode.cdx.json
 
-      - name: Publish to npm
+      - name: npm with trusted publishing support
+        run: |
+          npm install -g npm@11.6.2
+          npm --version
+
+      - name: Publish to npm (trusted publishing, no token)
         run: |
           tgz="$(ls konkomaji-rapidcode-*.tgz)"
           case "$GITHUB_REF_NAME" in
             *-*) npm publish "$tgz" --provenance --access public --tag next ;;
             *) npm publish "$tgz" --provenance --access public ;;
           esac
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
