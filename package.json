@@ -4,14 +4,15 @@
   "description": "RapidCode: an unofficial, open-source terminal coding agent and control plane for Rapid Router. Switch between chat, image, audio and video models mid-session.",
   "type": "module",
   "license": "MIT",
-  "author": "konkomaji",
+  "author": "konkomaji <hello@konkomaji.com> (https://konkomaji.com/)",
   "homepage": "https://konkomaji.com/rapidcode/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/konkomaji/rapidcode.git"
   },
   "bugs": {
-    "url": "https://github.com/konkomaji/rapidcode/issues"
+    "url": "https://github.com/konkomaji/rapidcode/issues",
+    "email": "hello@konkomaji.com"
   },
   "keywords": [
     "rapid-router",

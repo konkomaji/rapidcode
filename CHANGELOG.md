@@ -4,6 +4,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+- Contact address for questions, conduct and security reports: hello@konkomaji.com (SECURITY, CODE_OF_CONDUCT, CONTRIBUTING, README, man page, package.json)
+
 ## [1.0.0-rc.1] - 2026-12-05
 
 First release candidate for 1.0. Published to npm as `@konkomaji/rapidcode` under the `next` tag; the command is `rapidcode`.

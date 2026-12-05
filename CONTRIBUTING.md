@@ -4,7 +4,7 @@ Thanks for helping. This project is open source (MIT) and unofficial; see the di
 
 ## Ground rules
 
-1. **Read the SOP first.** [docs/SOP.md](docs/SOP.md) lists the milestones. Pick an unclaimed item, open an issue saying so.
+1. **Start with an issue.** Describe the bug or idea in a [GitHub issue](https://github.com/konkomaji/rapidcode/issues) before a large change, so work is not duplicated.
 2. **Zero runtime dependencies.** Node built-ins only. A new runtime dependency needs an ADR and maintainer approval ([docs/sop/dependency-policy.md](docs/sop/dependency-policy.md)). Dev dependencies are fine when justified.
 3. **No telemetry.** Nothing leaves the machine except calls the user's own request implies, to the configured Rapid Router base URL.
 4. **Never log secrets.** API keys, management keys and tokens are redacted everywhere, including debug output and test fixtures.
@@ -32,3 +32,7 @@ npm run check          # must pass before you push
 ## Reporting bugs and ideas
 
 Use the issue templates. For vulnerabilities do **not** open an issue; see [SECURITY.md](SECURITY.md).
+
+## Contact
+
+Questions that do not fit an issue: [hello@konkomaji.com](mailto:hello@konkomaji.com). Security reports: see [SECURITY.md](SECURITY.md).

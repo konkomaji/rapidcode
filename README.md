@@ -249,6 +249,8 @@ Ideas, bug reports and pull requests are welcome.
 2. Develop with `npm ci`, `npm run dev` and `npm run check`. The tests run offline against a mock Rapid Router.
 3. Send a pull request. The rules are short: no runtime dependencies, no telemetry, never log secrets, tests with every change.
 
+Questions, or something that does not fit an issue? Email [hello@konkomaji.com](mailto:hello@konkomaji.com). Security problems: see [SECURITY.md](SECURITY.md).
+
 Details: [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md). Community: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 **If RapidCode helps you, a ⭐ on GitHub helps other people find it.**

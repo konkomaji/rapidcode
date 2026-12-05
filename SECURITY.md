@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please do not file a public issue. Use the repository's private vulnerability reporting (GitHub: Security tab, "Report a vulnerability"). If that is unavailable, contact the maintainers privately through the address listed on the repository profile.
+Please do not file a public issue. Use the repository's private vulnerability reporting (GitHub: Security tab, "Report a vulnerability"). If that is unavailable, email [hello@konkomaji.com](mailto:hello@konkomaji.com) with "RapidCode security" in the subject. Do not include working exploits for other people's systems.
 
 Include: affected version, reproduction steps, impact, and any suggested fix. Expect an acknowledgement within 3 working days and a status update within 10.
 

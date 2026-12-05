@@ -18,6 +18,6 @@ We want RapidCode to be a welcoming project for everyone who contributes or uses
 
 ## Enforcement
 
-Maintainers may edit or remove comments, close issues or pull requests, and ban participants who violate this code. Report problems privately to the maintainers through the contact on the repository profile. Reports are handled confidentially.
+Maintainers may edit or remove comments, close issues or pull requests, and ban participants who violate this code. Report problems privately to the maintainers at [hello@konkomaji.com](mailto:hello@konkomaji.com). Reports are handled confidentially.
 
 This code applies in all project spaces and when someone represents the project in public.
